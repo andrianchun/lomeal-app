@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { doc, setDoc, deleteDoc, getDocs, collection } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc, getDocs, collection, query, limit } from 'firebase/firestore';
 import { Send, X, Loader2, Menu, Plus, Trash2, Bookmark, ChevronRight, ChefHat, Utensils, Clock, Check, ChevronDown } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -76,6 +76,8 @@ const asList = (v) =>
     .filter(Boolean);
 
 export default function LomyAIChat({
+  t,
+  theme = 'dark',
   isOpen,
   onClose,
   user,
@@ -95,6 +97,7 @@ export default function LomyAIChat({
   saveDay,
   showToast,
 }) {
+  const isDark = theme === 'dark';
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -190,7 +193,7 @@ export default function LomyAIChat({
     (async () => {
       let loadedSessions = [];
       try {
-        const snap = await getDocs(collection(db, 'lomeal_users', uid, 'ai_sessions'));
+        const snap = await getDocs(query(collection(db, 'lomeal_users', uid, 'ai_sessions'), limit(50)));
         loadedSessions = snap.docs.map(d => d.data());
       } catch (err) {
         console.warn('Gagal memuat sesi chat Lomy dari cloud, pakai cache lokal:', err);
@@ -577,7 +580,7 @@ export default function LomyAIChat({
       const existing = Array.isArray(recipes) ? recipes : [];
       await saveRecipesFn([newRecipe, ...existing]);
       setSavedRecipeKeys(prev => new Set([...prev, key]));
-      showToast?.(`Resep "${newRecipe.name}" berhasil disimpan ke Buku Resep! 🍲`);
+      showToast?.(`Resep "${newRecipe.name}" berhasil disimpan ke Buku Resep`);
     } catch (err) {
       console.error('Gagal menyimpan usulan resep:', err);
     }
@@ -607,7 +610,7 @@ export default function LomyAIChat({
 
       await saveDay(todayYmd, { ...dayData, meals: updatedMeals });
       setSavedFoodLogKeys(prev => new Set([...prev, key]));
-      showToast?.(`Berhasil mencatat ${newEntries.length} menu ke Jurnal Hari Ini! 🎉`);
+      showToast?.(`Berhasil mencatat ${newEntries.length} menu ke Jurnal Hari Ini`);
     } catch (err) {
       console.error('Gagal mencatat makanan:', err);
     }
@@ -657,48 +660,48 @@ export default function LomyAIChat({
 
         {/* PROPOSAL KARTU RESEP */}
         {recipeData && (
-          <div className="bg-neutral-900/90 backdrop-blur-md border border-emerald-500/40 rounded-2xl p-4 space-y-3 mt-2 shadow-lg shadow-emerald-500/10 text-white animate-in zoom-in-95 duration-200">
+          <div className={`${isDark ? 'bg-[#0f1d16] border-emerald-500/35 text-white' : 'bg-white border-emerald-600/25 text-slate-900'} border rounded-2xl p-4 space-y-3 mt-2 shadow-sm animate-in zoom-in-95 duration-200`}>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+              <div className={`flex items-center gap-2 ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} font-bold text-sm`}>
                 <ChefHat size={18} />
                 <span>Usulan Resep Masakan</span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-neutral-400">
+              <div className={`flex items-center gap-2 caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'}`}>
                 {recipeData.durationMin && (
-                  <span className="flex items-center gap-1"><Clock size={12} /> {recipeData.durationMin}m</span>
+                  <span className="flex items-center gap-1"><Clock size={14} /> {recipeData.durationMin}m</span>
                 )}
-                <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                <span className={`${t?.bgAccentSoft || 'bg-emerald-500/15'} ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} px-2.5 py-0.5 rounded-full caption font-bold`}>
                   {recipeData.portions || 1} Porsi
                 </span>
               </div>
             </div>
 
             <div>
-              <p className="font-bold text-white text-base leading-snug">{recipeData.name}</p>
-              {recipeData.note && <p className="text-xs text-neutral-300 mt-1 italic">{recipeData.note}</p>}
+              <p className={`font-bold ${t?.textMain || 'text-slate-900 dark:text-white'} text-base leading-snug`}>{recipeData.name}</p>
+              {recipeData.note && <p className={`caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} mt-1`}>{recipeData.note}</p>}
             </div>
 
             {/* Accordion Bahan & Langkah */}
-            <div className="bg-black/30 rounded-xl overflow-hidden border border-white/5">
+            <div className={`${isDark ? 'bg-black/30 border-white/10' : 'bg-black/[0.03] border-black/10'} rounded-xl overflow-hidden border`}>
               <button
                 onClick={() => setExpandedRecipes(prev => {
                   const next = new Set(prev);
                   if (next.has(recipeKey)) next.delete(recipeKey); else next.add(recipeKey);
                   return next;
                 })}
-                className="w-full text-xs text-neutral-300 flex justify-between items-center p-2.5 text-left hover:bg-white/5 transition-colors"
+                className={`w-full min-h-[42px] text-sm flex justify-between items-center p-3 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors`}
               >
-                <span className="font-semibold text-emerald-300">
-                  {recipeData.ingredients?.length || 0} Bahan • {recipeData.components?.[0]?.steps?.length || 0} Langkah
+                <span className={`font-semibold ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'}`}>
+                  {recipeData.ingredients?.length || 0} Bahan · {recipeData.components?.[0]?.steps?.length || 0} Langkah
                 </span>
-                <ChevronDown size={14} className={`text-neutral-400 transition-transform duration-200 ${isRecipeExpanded ? 'rotate-180' : ''}`} />
+                <ChevronDown size={16} className={`${t?.textMuted || 'text-slate-500'} transition-transform duration-200 ${isRecipeExpanded ? 'rotate-180' : ''}`} />
               </button>
 
               {isRecipeExpanded && (
-                <div className="px-3 pb-3 space-y-2 border-t border-white/5 pt-2 text-xs animate-in fade-in duration-150">
+                <div className={`px-3 pb-3 space-y-2 border-t ${isDark ? 'border-white/10' : 'border-black/10'} pt-2 text-sm animate-in fade-in duration-150`}>
                   <div>
-                    <span className="font-bold text-neutral-400 text-[11px] uppercase tracking-wider block mb-1">Bahan:</span>
-                    <ul className="space-y-1 text-neutral-200 list-disc list-inside">
+                    <span className={`font-bold ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} caption block mb-1`}>Bahan:</span>
+                    <ul className={`space-y-1 ${t?.textMain || 'text-slate-900 dark:text-slate-200'} list-disc list-inside`}>
                       {(recipeData.ingredients || []).map((ing, i) => (
                         <li key={i}>{ing.name} {ing.grams ? `(${ing.grams} ${ing.unit || 'g'})` : ''}</li>
                       ))}
@@ -706,8 +709,8 @@ export default function LomyAIChat({
                   </div>
                   {recipeData.components?.[0]?.steps?.length > 0 && (
                     <div className="mt-2">
-                      <span className="font-bold text-neutral-400 text-[11px] uppercase tracking-wider block mb-1">Langkah:</span>
-                      <ol className="space-y-1 text-neutral-200 list-decimal list-inside">
+                      <span className={`font-bold ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} caption block mb-1`}>Langkah:</span>
+                      <ol className={`space-y-1 ${t?.textMain || 'text-slate-900 dark:text-slate-200'} list-decimal list-inside`}>
                         {recipeData.components[0].steps.map((st, i) => (
                           <li key={i} className="leading-relaxed">{st.text}</li>
                         ))}
@@ -721,7 +724,7 @@ export default function LomyAIChat({
             <button
               onClick={() => handleAcceptRecipe(recipeData, recipeKey)}
               disabled={isRecipeSaved}
-              className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95 ${isRecipeSaved ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 cursor-default' : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20'}`}
+              className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2 active:scale-95 ${isRecipeSaved ? `${t?.bgAccentSoft || 'bg-emerald-500/15'} ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} border ${t?.borderAccentSoft || 'border-emerald-500/35'} cursor-default` : `${t?.bgAccent || 'bg-green-600 text-white'} shadow-sm`}`}
             >
               {isRecipeSaved ? (
                 <><Check size={16} /> Tersimpan di Buku Resep</>
@@ -734,9 +737,9 @@ export default function LomyAIChat({
 
         {/* PROPOSAL KARTU CATAT JURNAL MAKANAN */}
         {foodData && (
-          <div className="bg-neutral-900/90 backdrop-blur-md border border-teal-500/40 rounded-2xl p-4 space-y-3 mt-2 shadow-lg shadow-teal-500/10 text-white animate-in zoom-in-95 duration-200">
+          <div className={`${isDark ? 'bg-[#0f1d16] border-teal-500/35 text-white' : 'bg-white border-teal-600/25 text-slate-900'} border rounded-2xl p-4 space-y-3 mt-2 shadow-sm animate-in zoom-in-95 duration-200`}>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-teal-400 font-bold text-sm">
+              <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400 font-bold text-sm">
                 <Utensils size={18} />
                 <span>Catat Makanan ({foodData.sessionLabel || foodData.session || 'Makan'})</span>
               </div>
@@ -744,15 +747,15 @@ export default function LomyAIChat({
 
             <div className="space-y-1.5">
               {(foodData.foods || []).map((f, i) => (
-                <div key={i} className="bg-black/30 p-2.5 rounded-xl border border-white/5 flex items-center justify-between text-xs">
+                <div key={i} className={`${isDark ? 'bg-black/30 border-white/10' : 'bg-black/[0.03] border-black/10'} p-2.5 rounded-xl border flex items-center justify-between text-sm`}>
                   <div>
-                    <span className="font-bold text-white block">{f.name}</span>
-                    <span className="text-[11px] text-neutral-400">{f.grams} {f.unit || 'g'}</span>
+                    <span className={`font-bold ${t?.textMain || 'text-slate-900 dark:text-white'} block`}>{f.name}</span>
+                    <span className={`caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'}`}>{f.grams} {f.unit || 'g'}</span>
                   </div>
                   {f.nutrition?.kcal && (
                     <div className="text-right">
-                      <span className="font-bold text-teal-300">{Math.round(f.nutrition.kcal)} kkal</span>
-                      <span className="text-[10px] text-neutral-400 block font-mono">P: {Math.round(f.nutrition.protein || 0)}g</span>
+                      <span className="font-bold text-teal-600 dark:text-teal-300 tabular-nums">{Math.round(f.nutrition.kcal)} kkal</span>
+                      <span className={`caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} block tabular-nums`}>P: {Math.round(f.nutrition.protein || 0)}g</span>
                     </div>
                   )}
                 </div>
@@ -762,7 +765,7 @@ export default function LomyAIChat({
             <button
               onClick={() => handleAcceptFoodLog(foodData, foodKey)}
               disabled={isFoodSaved}
-              className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95 ${isFoodSaved ? 'bg-teal-500/20 text-teal-400 border border-teal-500/40 cursor-default' : 'bg-teal-500 hover:bg-teal-600 text-white shadow-md shadow-teal-500/20'}`}
+              className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2 active:scale-95 ${isFoodSaved ? 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/35 cursor-default' : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'}`}
             >
               {isFoodSaved ? (
                 <><Check size={16} /> Sudah Dicatat ke Jurnal Hari Ini</>
@@ -809,17 +812,17 @@ export default function LomyAIChat({
             : 'transform 0.38s cubic-bezier(0.34, 1.15, 0.64, 1), opacity 0.3s ease',
         }}
       >
-        <div className="pointer-events-auto flex flex-col w-full max-w-md h-[85vh] max-h-[800px] bg-[#0a1510]/95 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_0_40px_rgba(0,0,0,0.5)] overflow-hidden relative">
-          {isSidebarOpen && <div className="absolute inset-0 bg-black/60 z-[110] transition-opacity cursor-pointer" onClick={() => setIsSidebarOpen(false)} />}
+        <div className={`pointer-events-auto flex flex-col w-full max-w-md h-[85vh] max-h-[800px] ${isDark ? 'bg-[#0a1510]/98 border-white/10 text-slate-100' : 'bg-[#f8fcf9]/98 border-black/10 text-slate-900'} backdrop-blur-2xl border rounded-[2rem] shadow-2xl overflow-hidden relative overscroll-contain`}>
+          {isSidebarOpen && <div className="absolute inset-0 bg-black/50 z-[110] transition-opacity cursor-pointer" onClick={() => setIsSidebarOpen(false)} />}
 
           {/* SIDEBAR SESI */}
-          <div className={`absolute inset-y-0 left-0 w-64 bg-[#0a1510] border-r border-white/10 z-[120] transform transition-transform duration-300 flex flex-col ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-            <div className="p-4 border-b border-white/10">
-              <button onClick={handleNewChat} className="w-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 font-bold py-2 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors">
+          <div className={`absolute inset-y-0 left-0 w-64 ${isDark ? 'bg-[#0a1510] border-white/10' : 'bg-white border-black/10'} border-r z-[120] transform transition-transform duration-300 flex flex-col ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div className={`p-4 border-b ${isDark ? 'border-white/10' : 'border-black/10'}`}>
+              <button onClick={handleNewChat} className={`w-full min-h-[44px] ${t?.bgAccentSoft || 'bg-emerald-500/15'} ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} border ${t?.borderAccentSoft || 'border-emerald-500/30'} font-bold py-2 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors`}>
                 <Plus size={18} /> Chat Baru
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-2 space-y-1">
               {sessions.sort((a, b) => b.updatedAt - a.updatedAt).map(session => (
                 <div
                   key={session.id}
@@ -829,14 +832,14 @@ export default function LomyAIChat({
                     setIsSidebarOpen(false);
                     if (session.unread) setSessions(prev => prev.map(s => s.id === session.id ? { ...s, unread: false } : s));
                   }}
-                  className={`w-full text-left p-3 rounded-xl flex items-center justify-between group cursor-pointer transition-colors ${activeSessionId === session.id ? 'bg-white/10 text-white' : 'hover:bg-white/5 text-neutral-400 hover:text-white'}`}
+                  className={`w-full text-left p-3 rounded-xl flex items-center justify-between group cursor-pointer transition-colors ${activeSessionId === session.id ? (isDark ? 'bg-white/10 text-white' : 'bg-emerald-500/10 text-slate-900') : (isDark ? 'hover:bg-white/5 text-slate-400 hover:text-white' : 'hover:bg-black/5 text-slate-600 hover:text-slate-900')}`}
                 >
                   <div className="flex items-center gap-2 truncate pr-2">
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeSessionId === session.id ? 'bg-emerald-400' : 'bg-neutral-600'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeSessionId === session.id ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                     <span className="truncate text-sm font-medium">{session.title}</span>
                     {session.unread && <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />}
                   </div>
-                  <button onClick={(e) => handleDeleteChat(e, session.id)} className="text-neutral-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Hapus">
+                  <button onClick={(e) => handleDeleteChat(e, session.id)} className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Hapus">
                     <Trash2 size={16} />
                   </button>
                 </div>
@@ -845,55 +848,48 @@ export default function LomyAIChat({
           </div>
 
           <div className="flex-1 flex flex-col w-full h-full relative">
-            {/* Ambient Background Glows */}
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-              <div className="absolute -top-16 -left-12 w-64 h-64 rounded-full bg-emerald-500/20 blur-3xl" />
-              <div className="absolute top-1/3 -right-16 w-72 h-72 rounded-full bg-teal-500/15 blur-3xl" />
-              <div className="absolute bottom-0 left-1/4 w-56 h-56 rounded-full bg-emerald-400/10 blur-3xl" />
-            </div>
-
             {/* HEADER */}
-            <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/40 backdrop-blur-md z-10">
+            <div className={`p-4 border-b ${isDark ? 'border-white/10 bg-black/30' : 'border-black/10 bg-white/80'} flex items-center justify-between backdrop-blur-md z-10`}>
               <div className="flex items-center gap-3">
                 <div
-                  className="w-10 h-10 rounded-full border-2 border-emerald-400 shadow-md bg-zinc-900 shrink-0"
+                  className="w-10 h-10 rounded-full border-2 border-emerald-500 shadow-sm bg-zinc-900 shrink-0"
                   style={{ backgroundImage: 'url(/bg-dashboard.webp)', backgroundSize: '240%', backgroundPosition: '45% 10%' }}
                 />
                 <div>
-                  <h3 className="font-bold text-white leading-tight">Coach Lomy</h3>
-                  <div className="flex items-center gap-1 mt-1">
-                    <span className="w-1.5 h-1.5 rounded-full animate-pulse bg-emerald-500"></span>
-                    <span className="text-emerald-400 text-[10px] font-mono">Online</span>
+                  <h3 className={`font-bold ${t?.textMain || 'text-slate-900 dark:text-white'} leading-tight`}>Coach Lomy</h3>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span className={`${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} caption`}>Online</span>
                   </div>
                 </div>
               </div>
-              <button onClick={onClose} className="p-2 text-neutral-400 hover:text-white rounded-full bg-white/5 hover:bg-white/10 transition-colors">
+              <button onClick={onClose} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t?.btnBg || 'bg-black/5 dark:bg-white/5'} ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} transition-colors`}>
                 <X size={20} />
               </button>
             </div>
 
             {/* CHAT AREA */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 z-10">
+            <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-4 z-10">
               {messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center text-center space-y-4 mt-8 mb-4">
                   <div
-                    className="w-16 h-16 rounded-full border-2 border-emerald-500 shadow-lg bg-zinc-900 shrink-0"
+                    className="w-16 h-16 rounded-full border-2 border-emerald-500 shadow-md bg-zinc-900 shrink-0"
                     style={{ backgroundImage: 'url(/bg-dashboard.webp)', backgroundSize: '240%', backgroundPosition: '45% 10%' }}
                   />
                   <div>
-                    <p className="text-white font-bold text-base">Tanya Seputar Nutrisi &amp; Gizi!</p>
-                    <p className="text-xs text-neutral-400 max-w-[280px] mx-auto mt-1">Saya bisa menganalisa asupan harianmu, ide resep dari dapur Domus, hingga timing suplemen.</p>
-                    <p className="text-xs text-neutral-500 mt-3 font-medium">Pilih topik cepat di bawah:</p>
+                    <p className={`${t?.textMain || 'text-slate-900 dark:text-white'} font-bold text-base`}>Tanya Seputar Nutrisi &amp; Gizi</p>
+                    <p className={`caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} max-w-[300px] mx-auto mt-1`}>Saya bisa menganalisa asupan harianmu, ide resep dari dapur Domus, hingga timing suplemen.</p>
+                    <p className={`caption ${t?.textMuted || 'text-slate-500 dark:text-slate-400'} mt-3 font-medium`}>Pilih topik cepat di bawah:</p>
                   </div>
                   <div className="w-full space-y-2 mt-4">
                     {FAQ_ITEMS.map((faq, i) => (
                       <button
                         key={i}
                         onClick={() => handleSend(faq.prompt)}
-                        className="w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-300 text-sm p-3 rounded-xl transition-colors group flex items-center justify-between"
+                        className={`w-full min-h-[44px] text-left ${isDark ? 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200' : 'bg-white hover:bg-emerald-50/70 border-black/10 text-slate-800'} border text-sm p-3.5 rounded-xl transition-colors group flex items-center justify-between`}
                       >
                         <span className="flex-1 pr-2">{faq.q}</span>
-                        <ChevronRight size={16} className="text-neutral-600 group-hover:text-emerald-400 transition-colors shrink-0" />
+                        <ChevronRight size={16} className={`${t?.textMuted || 'text-slate-400'} group-hover:text-emerald-500 transition-colors shrink-0`} />
                       </button>
                     ))}
                   </div>
@@ -906,7 +902,7 @@ export default function LomyAIChat({
                   <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} gap-2 items-end mb-2`}>
                     {msg.role !== 'user' && (
                       <div
-                        className="w-8 h-8 rounded-full border border-white/20 shadow-md shrink-0 mb-1"
+                        className={`w-8 h-8 rounded-full border ${isDark ? 'border-white/20' : 'border-black/15'} shadow-sm shrink-0 mb-1`}
                         style={{ backgroundImage: 'url(/bg-dashboard.webp)', backgroundSize: '240%', backgroundPosition: '45% 10%' }}
                       />
                     )}
@@ -914,21 +910,21 @@ export default function LomyAIChat({
                       <button
                         onClick={() => handleSaveMemory(msg.content)}
                         title="Simpan sebagai memori"
-                        className={`p-1.5 rounded-full transition-colors mb-1 shrink-0 ${(lomyMemory || []).includes(msg.content.trim().slice(0, 160)) ? 'text-emerald-400' : 'text-neutral-600 hover:text-emerald-400'}`}
+                        className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full transition-colors mb-1 shrink-0 ${(lomyMemory || []).includes(msg.content.trim().slice(0, 160)) ? 'text-emerald-500' : 'text-slate-400 hover:text-emerald-500'}`}
                       >
-                        <Bookmark size={14} fill={(lomyMemory || []).includes(msg.content.trim().slice(0, 160)) ? 'currentColor' : 'none'} />
+                        <Bookmark size={16} fill={(lomyMemory || []).includes(msg.content.trim().slice(0, 160)) ? 'currentColor' : 'none'} />
                       </button>
                     )}
-                    <div className={`max-w-[85%] rounded-2xl p-4 ${msg.role === 'user' ? 'bg-gradient-to-b from-emerald-500/30 to-emerald-600/15 backdrop-blur-xl saturate-150 border border-emerald-400/30 shadow-lg text-white rounded-tr-sm' : 'bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-xl saturate-150 text-neutral-100 border border-white/15 rounded-tl-sm shadow-lg shadow-black/20'}`}>
+                    <div className={`max-w-[85%] rounded-2xl p-4 ${msg.role === 'user' ? (isDark ? 'bg-emerald-600/30 border-emerald-400/30 text-white' : 'bg-emerald-600 text-white border-emerald-700') + ' border rounded-tr-sm shadow-sm' : (isDark ? 'bg-white/10 text-slate-100 border-white/15' : 'bg-white text-slate-900 border-black/10') + ' border rounded-tl-sm shadow-sm'}`}>
                       {isThinkingPlaceholder ? (
                         <div className="flex items-center gap-2">
-                          <Loader2 size={16} className="text-emerald-400 animate-spin shrink-0" />
-                          <span className="text-xs text-emerald-300">{THINKING_PHASES[thinkingPhaseIdx]}</span>
+                          <Loader2 size={16} className={`${t?.textAccent || 'text-emerald-500'} animate-spin shrink-0`} />
+                          <span className={`caption ${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'}`}>{THINKING_PHASES[thinkingPhaseIdx]}</span>
                         </div>
                       ) : (
                         <>
                           {renderMessageContent(msg)}
-                          <div className={`text-[10px] mt-2 opacity-50 ${msg.role === 'user' ? 'text-right' : 'text-left'}`}>
+                          <div className={`caption mt-2 opacity-60 ${msg.role === 'user' ? 'text-right' : 'text-left'}`}>
                             {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </>
@@ -941,11 +937,11 @@ export default function LomyAIChat({
             </div>
 
             {/* INPUT AREA */}
-            <div className="p-4 pb-8 sm:pb-4 border-t border-white/10 bg-black/40 backdrop-blur-md z-10">
+            <div className={`p-4 pb-8 sm:pb-4 border-t ${isDark ? 'border-white/10 bg-black/30' : 'border-black/10 bg-white/80'} backdrop-blur-md z-10`}>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsSidebarOpen(true)}
-                  className="p-3 text-neutral-400 hover:text-white bg-white/5 border border-white/10 rounded-xl transition-colors shrink-0"
+                  className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center ${t?.textMuted || 'text-slate-500'} ${t?.btnBg || 'bg-black/5 dark:bg-white/5'} border ${t?.border || 'border-black/10 dark:border-white/10'} rounded-xl transition-colors shrink-0`}
                   title="Menu Sesi Chat"
                 >
                   <Menu size={20} />
@@ -956,14 +952,14 @@ export default function LomyAIChat({
                   onChange={(e) => { setInput(e.target.value); autoResizeInput(); }}
                   onKeyDown={handleInputKeyDown}
                   placeholder="Tanya Coach Lomy…"
-                  className="flex-1 bg-white/[0.04] backdrop-blur-sm text-white text-sm rounded-xl px-4 py-3 outline-none border border-white/5 focus:border-emerald-500/50 resize-none max-h-32"
+                  className={`flex-1 ${t?.inputBg || 'bg-black/5 dark:bg-white/5'} ${t?.textMain || 'text-slate-900 dark:text-white'} text-sm rounded-xl px-4 py-3 outline-none border ${t?.border || 'border-black/10 dark:border-white/10'} focus:border-emerald-500 resize-none max-h-32`}
                   rows={1}
                   style={{ minHeight: '44px' }}
                 />
                 <button
                   onClick={() => handleSend()}
                   disabled={!input.trim() || isLoading}
-                  className="p-3 bg-emerald-500/80 hover:bg-emerald-600 backdrop-blur-md border border-emerald-400/30 disabled:opacity-50 disabled:hover:bg-emerald-500 text-white rounded-xl transition-colors shrink-0 flex items-center justify-center"
+                  className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center ${t?.bgAccent || 'bg-emerald-600 text-white'} disabled:opacity-50 rounded-xl transition-colors shrink-0`}
                 >
                   <Send size={20} />
                 </button>

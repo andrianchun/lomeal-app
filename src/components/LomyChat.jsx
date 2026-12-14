@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { X, Send, Sparkles, Square, Trash2 } from 'lucide-react';
+import { X, Send, Leaf, Square, Trash2 } from 'lucide-react';
 import { streamLomyChat, humanizeAiError } from '../utils/aiFood';
 import { checkAndCountAiUsage, refundAiUsage } from '../utils/foodLog';
 import { AI_DAILY_LIMIT, getLocalYMD, getMonthKey } from '../data/constants';
@@ -218,28 +218,28 @@ export default function LomyChat({ t, user, aiKey, profile, daysMap, ensureMonth
           className={`fixed z-[90] rounded-full shadow-2xl ${t.bgAccent} text-white flex items-center justify-center touch-none no-swipe active:scale-95`}
           aria-label="Buka Lomy"
         >
-          <Sparkles size={24} />
-          {busy && <span className="absolute inset-0 rounded-full border-2 border-white/60 animate-ping" />}
+          <Leaf size={24} />
+          {busy && <span className="absolute inset-0 rounded-full border-2 border-white/60" />}
         </button>
       )}
 
       {open && (
-        <div className="fixed inset-0 z-[95] flex flex-col justify-end no-swipe">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
+        <div className="fixed inset-0 z-[95] flex flex-col justify-end no-swipe overscroll-none">
+          <div className="absolute inset-0 bg-black/50 touch-none overscroll-none" onClick={() => setOpen(false)} />
           <div className={`relative ${t.bgCardSolid} border-t ${t.border} rounded-t-3xl flex flex-col max-h-[85vh] h-[85vh] animate-in slide-in-from-bottom-8 duration-300`}>
             <div className={`flex items-center justify-between px-5 py-4 border-b ${t.border} shrink-0`}>
               <div className="flex items-center gap-2">
-                <Sparkles size={18} className={t.textAccent} />
+                <Leaf size={18} className={t.textAccent} />
                 <h2 className={`h2 ${t.textMain}`}>Lomy</h2>
               </div>
               <div className="flex items-center gap-1">
                 {messages.length > 0 && (
-                  <button onClick={() => setMessages([])} className={`p-2 rounded-xl ${t.btnBg} ${t.textMuted}`} aria-label="Bersihkan obrolan">
-                    <Trash2 size={15} />
+                  <button onClick={() => setMessages([])} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl ${t.btnBg} ${t.textMuted}`} aria-label="Bersihkan obrolan">
+                    <Trash2 size={18} />
                   </button>
                 )}
-                <button onClick={() => setOpen(false)} className={`p-2 rounded-xl ${t.btnBg} ${t.textMuted}`} aria-label="Tutup">
-                  <X size={16} />
+                <button onClick={() => setOpen(false)} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl ${t.btnBg} ${t.textMuted}`} aria-label="Tutup">
+                  <X size={20} />
                 </button>
               </div>
             </div>

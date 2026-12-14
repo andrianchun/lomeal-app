@@ -21,6 +21,7 @@ import { markInboxClaimed, updateInboxNutrition } from '../utils/foodLog';
 import { runLocalNlpParse } from '../utils/nlpParser';
 import DietQuestionnaireModal from '../components/DietQuestionnaireModal';
 import useBackClose from '../hooks/useBackClose';
+import { centerOnClick } from '../utils/stripCenter';
 
 
 
@@ -430,8 +431,8 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
     }
 
     showToast(mode === 'eat'
-      ? `Selamat makan! ${stockPortions > 0 ? `${stockPortions} porsi masuk stok.` : ''} 🍽️`
-      : `${stockPortions} porsi ${r.name} masuk stok Meal Prep! 👨‍🍳`);
+      ? `Selamat makan. ${stockPortions > 0 ? `${stockPortions} porsi masuk stok.` : ''}`.trim()
+      : `${stockPortions} porsi ${r.name} masuk stok Meal Prep`);
   };
 
   const nowHHMM = () => new Date().toTimeString().slice(0, 5);
@@ -491,7 +492,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
       saveMealPrepsFn(mealPreps.map(x => x.id === b.id ? {
         ...x, domusItemId, domusLocationName: domusLocations?.find(l => l.id === locationId)?.name || '',
       } : x));
-      showToast('Stok dipindah ke Domus! 📦');
+      showToast('Stok dipindah ke Domus');
     } catch (err) {
       console.error('Gagal pindah ke Domus', err);
       showToast('Gagal memindahkan ke Domus.');
@@ -565,12 +566,12 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
       count++;
     }
     setAssigning(null);
-    showAlert(`Meal Prep dijadwalkan ke ${count} hari! 📅`);
+    showAlert(`Meal Prep dijadwalkan ke ${count} hari`);
   };
 
   const doShare = async (r) => {
     setShareBusy(r.id);
-    try { await shareRecipe(r); await showAlert('Resep dibagikan ke Social Feed! 🎉'); }
+    try { await shareRecipe(r); await showAlert('Resep dibagikan ke Social Feed'); }
     catch (e) { await showAlert(`Gagal share: ${e.message}`); }
     finally { setShareBusy(null); }
   };
@@ -600,7 +601,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
       const generated = await generateDietRecipe(aiKey, input);
       const aiRecipe = buildAiRecipe(generated, dietName);
       saveRecipesFn([aiRecipe, ...recipes]);
-      showToast(`Resep "${aiRecipe.name}" berhasil dibuat! 🍲`);
+      showToast(`Resep "${aiRecipe.name}" berhasil dibuat`);
       setViewingId(aiRecipe.id);
     } catch (err) {
       if (err.message === 'RATE_LIMIT_EXCEEDED') {
@@ -659,13 +660,13 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
             <div className="grid grid-cols-2 gap-3">
               <button 
                 onClick={() => setShowQuickAiModal(true)}
-                className={`w-full py-3.5 rounded-[14px] font-black text-black bg-white shadow-[0_0_20px_rgba(255,255,255,0.3)] active:scale-95 transition-all flex items-center justify-center text-sm`}
+                className={`w-full min-h-[48px] py-3.5 rounded-[14px] font-bold text-black bg-white shadow-sm active:scale-95 transition-transform flex items-center justify-center text-sm`}
               >
                 Buat Resep
               </button>
               <button 
                 onClick={() => newRecipe()}
-                className={`w-full py-3.5 rounded-[14px] font-bold text-white transition-all active:scale-95 flex items-center justify-center text-sm bg-white/10 hover:bg-white/20 border border-white/20 shadow-sm`}
+                className={`w-full min-h-[48px] py-3.5 rounded-[14px] font-bold text-white transition-colors active:scale-95 flex items-center justify-center text-sm bg-white/10 hover:bg-white/20 border border-white/20 shadow-sm`}
               >
                 Resep Manual
               </button>
@@ -683,51 +684,51 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
             {/* MODAL HEADER */}
             <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/10 shrink-0">
               <div className="flex items-center gap-2">
-                <ChefHat size={20} className="text-emerald-400" />
+                <ChefHat size={20} className="text-emerald-500" />
                 <h3 className={`h2 ${t.textMain}`}>Buat Resep</h3>
               </div>
-              <button onClick={() => !isQuickGenerating && setShowQuickAiModal(false)} className={`p-1.5 rounded-full ${t.btnBg} ${t.textMuted} hover:${t.textMain} transition-colors`} aria-label="Tutup">
-                <X size={18} />
+              <button onClick={() => !isQuickGenerating && setShowQuickAiModal(false)} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg} ${t.textMuted} hover:${t.textMain} transition-colors`} aria-label="Tutup">
+                <X size={20} />
               </button>
             </div>
 
             <div className="py-3.5 space-y-4">
               {/* TARGET NUTRISI - SLEEK COMPACT STRIP (NO HEAVY NESTED BOXES) */}
-              <div className={`rounded-2xl ${theme === 'dark' ? 'bg-white/[0.04] border border-white/5' : 'bg-black/[0.03] border border-black/5'} transition-all overflow-hidden`}>
+              <div className={`rounded-2xl ${theme === 'dark' ? 'bg-white/[0.04] border border-white/5' : 'bg-black/[0.03] border border-black/5'} transition-colors overflow-hidden`}>
                 <div 
                   onClick={() => setShowTargetDetails(!showTargetDetails)}
                   className="p-3 flex items-center justify-between cursor-pointer active:opacity-80 select-none"
                 >
                   <div className="flex items-center gap-2 min-w-0 pr-2">
-                    <span className="caption font-black uppercase tracking-wider text-emerald-400 shrink-0">Target</span>
+                    <span className="caption font-bold text-emerald-500 shrink-0">Target</span>
                     <span className={`caption ${t.textMuted}`}>•</span>
                     <span className={`caption font-bold ${t.textMain} truncate`}>
                       {Math.round(profile?.targets?.kcal || 2000).toLocaleString('id-ID')} kkal · P {Math.round(profile?.targets?.protein || 0)}g K {Math.round(profile?.targets?.carbs || 0)}g L {Math.round(profile?.targets?.fat || 0)}g
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 shrink-0">
+                  <div className="flex items-center gap-1 caption font-bold text-emerald-500 shrink-0">
                     <span>{showTargetDetails ? 'Ringkas' : 'Detail'}</span>
-                    {showTargetDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    {showTargetDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </div>
                 </div>
 
                 {showTargetDetails && (
                   <div className="px-3 pb-3 pt-1 border-t border-black/5 dark:border-white/5 space-y-2">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                       <div>
-                        <span className={`text-[10px] ${t.textMuted} block`}>Fisik (BB / TB)</span>
+                        <span className={`caption ${t.textMuted} block`}>Fisik (BB / TB)</span>
                         <span className={`font-semibold ${t.textMain}`}>
                           {profile?.physical?.weight || profile?.weight || '—'} kg · {profile?.physical?.height || profile?.height || '—'} cm
                         </span>
                       </div>
                       <div>
-                        <span className={`text-[10px] ${t.textMuted} block`}>Diet & Fase</span>
+                        <span className={`caption ${t.textMuted} block`}>Diet & Fase</span>
                         <span className={`font-semibold ${t.textMain} truncate block`}>
                           {dietLabel} {goalLabel ? `(${goalLabel})` : ''}
                         </span>
                       </div>
                       <div>
-                        <span className={`text-[10px] ${t.textMuted} block`}>Aktivitas</span>
+                        <span className={`caption ${t.textMuted} block`}>Aktivitas</span>
                         <span className={`font-semibold ${t.textMain} truncate block`}>
                           {activityLabel}
                         </span>
@@ -735,9 +736,9 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                     </div>
 
                     {(profile?.allergies?.trim() || (profile?.medicalHistory || []).length > 0) && (
-                      <div className="pt-1.5 border-t border-black/5 dark:border-white/5 flex items-baseline gap-1.5 flex-wrap text-xs">
-                        <span className={`text-[10px] ${t.textMuted}`}>Pantangan / Alergi:</span>
-                        <span className="text-xs text-rose-400 font-bold">
+                      <div className="pt-1.5 border-t border-black/5 dark:border-white/5 flex items-baseline gap-1.5 flex-wrap text-sm">
+                        <span className={`caption ${t.textMuted}`}>Pantangan / Alergi:</span>
+                        <span className="caption text-rose-500 font-bold">
                           {[profile?.allergies?.trim(), ...(profile?.medicalHistory || [])].filter(Boolean).join(', ')}
                         </span>
                       </div>
@@ -833,9 +834,9 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                   {unselectedDomus.length > 0 && (
                     <div>
                       <div className="flex items-center gap-1.5 mb-1.5">
-                        <Box size={13} className="text-sky-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase tracking-wider text-sky-400">
-                          Stok Dapur Domus ({unselectedDomus.length})
+                        <Box size={14} className="text-sky-500 shrink-0" />
+                        <span className="caption font-bold text-sky-500">
+                          Stok Dapur Domus
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto hide-scrollbar">
@@ -844,16 +845,16 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                             key={`domus-${item.name}`}
                             type="button"
                             onClick={() => handleAddIngredient(item.name)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all active:scale-95 ${
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl caption font-semibold transition-colors active:scale-95 ${
                               theme === 'dark'
                                 ? 'bg-sky-950/40 border border-sky-800/40 text-sky-300 hover:bg-sky-900/50'
                                 : 'bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100'
                             }`}
                           >
-                            <Plus size={12} className="text-sky-400 shrink-0" />
+                            <Plus size={14} className="text-sky-500 shrink-0" />
                             <span>{item.name}</span>
                             {item.stock && (
-                              <span className="text-[10px] opacity-70 font-normal ml-0.5">({item.stock})</span>
+                              <span className="caption opacity-70 font-normal ml-0.5">({item.stock})</span>
                             )}
                           </button>
                         ))}
@@ -865,8 +866,8 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                   {unselectedDb.length > 0 && (
                     <div>
                       <div className="flex items-center gap-1.5 mb-1.5">
-                        <Utensils size={13} className="text-neutral-400 shrink-0" />
-                        <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                        <Utensils size={14} className={`${t.textMuted} shrink-0`} />
+                        <span className={`caption font-bold ${t.textMuted}`}>
                           {ingredientSearch.trim() ? 'Hasil Lainnya' : 'Bahan Populer'}
                         </span>
                       </div>
@@ -955,7 +956,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           onSave={async (newProfileData, showAlertMsg = true) => {
               await saveProfilePatch(newProfileData);
               if (showAlertMsg) {
-                  showToast('Profil Medis & Target Diet berhasil diperbarui! ✅');
+                  showToast('Profil Medis & Target Diet berhasil diperbarui');
               }
           }}
           generateTrueAIRecipes={generateTrueAIRecipes}
@@ -968,14 +969,11 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           { id: 'meal_prep', label: 'Stok Matang' },
         ].map(tb => (
           <button key={tb.id} onClick={() => setActiveTab(tb.id)}
-            className={`flex-1 py-2.5 rounded-full text-sm font-black transition-all relative z-10 ${activeTab === tb.id ? `${t.bgAccent} text-white shadow-sm` : t.textMuted}`}>
+            className={`flex-1 min-h-[42px] py-2 rounded-full text-sm font-bold transition-colors relative z-10 ${activeTab === tb.id ? `${t.bgAccent} text-white shadow-sm` : t.textMuted}`}>
             {tb.label}
             {tb.id === 'meal_prep' && inboxItems?.length > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className={`relative inline-flex rounded-full h-4 w-4 ${activeTab === 'meal_prep' ? 'bg-white text-emerald-600' : 'bg-emerald-500 text-white'} text-[9px] font-black items-center justify-center`}>
-                  {inboxItems.length}
-                </span>
+              <span className="ml-2 inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-white text-green-700 caption font-bold ring-1 ring-black/5">
+                {inboxItems.length}
               </span>
             )}
           </button>
@@ -1013,7 +1011,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
 
                   <div className="flex items-center gap-1.5 mt-2">
                     {[['P', r.perPortion?.protein], ['K', r.perPortion?.carbs], ['L', r.perPortion?.fat]].map(([lbl, val]) => (
-                      <div key={lbl} className={`caption text-[10px] px-2 py-0.5 rounded-md border ${t.border} ${t.bgSunken} ${t.textMuted}`}>
+                      <div key={lbl} className={`caption px-2 py-0.5 rounded-md border ${t.border} ${t.bgSunken} ${t.textMuted}`}>
                         <span className="font-bold mr-0.5">{lbl}</span>{Math.round(val || 0)}g
                       </div>
                     ))}
@@ -1021,8 +1019,8 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                 </div>
 
                 <span onClick={(e) => { e.stopPropagation(); deleteRecipe(r); }} 
-                  className={`absolute top-3 right-3 p-2 text-red-400 opacity-60 z-20`}>
-                  <X size={16} />
+                  className="absolute top-2 right-2 min-w-[42px] min-h-[42px] inline-flex items-center justify-center text-rose-500 opacity-75 z-20">
+                  <X size={18} />
                 </span>
               </button>
             ))}
@@ -1038,7 +1036,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           <div className={`rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
             <button onClick={() => setOpenPrepSection(openPrepSection === 'lomeal' ? '' : 'lomeal')} className="w-full flex items-center justify-between p-4 bg-black/5 dark:bg-white/5">
               <div className="flex items-center gap-2 text-emerald-500 font-bold">
-                <ChefHat size={18} /> Lomeal ({mealPreps.length})
+                <ChefHat size={18} /> Lomeal
               </div>
             </button>
             {openPrepSection === 'lomeal' && (
@@ -1066,14 +1064,14 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                               </span>
                             ) : null}
                             {b.domusItemId && (
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border ${STATUS.info.soft} ${STATUS.info.text} ${STATUS.info.border}`}>
-                                <Warehouse size={10} /> Domus{b.domusLocationName ? ` · ${b.domusLocationName}` : ''}
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full caption border ${STATUS.info.soft} ${STATUS.info.text} ${STATUS.info.border}`}>
+                                <Warehouse size={14} /> Domus{b.domusLocationName ? ` · ${b.domusLocationName}` : ''}
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 mt-2.5 overflow-x-auto hide-scrollbar">
+                      <div onClick={centerOnClick} className="flex items-center gap-2 mt-2.5 overflow-x-auto hide-scrollbar">
                         {!b.recipeId && (
                           <button onClick={() => setProcessingInbox({ id: b.id, text: b.name, source: 'lomeal', nutrition: b.perPortion })} className={`px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-500 caption font-bold flex items-center gap-1 shrink-0`}>
                             <Calculator size={12} /> Hitung
@@ -1108,7 +1106,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           <div className={`rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
             <button onClick={() => setOpenPrepSection(openPrepSection === 'domus' ? '' : 'domus')} className="w-full flex items-center justify-between p-4 bg-black/5 dark:bg-white/5">
               <div className="flex items-center gap-2 text-amber-500 font-bold">
-                <Warehouse size={18} /> Domus ({domusMatang.length})
+                <Warehouse size={18} /> Domus
               </div>
             </button>
             {openPrepSection === 'domus' && (
@@ -1147,7 +1145,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                                 ) : null}
                               </div>
                             </div>
-                            <div className="flex items-center gap-2 mt-2.5 overflow-x-auto hide-scrollbar">
+                            <div onClick={centerOnClick} className="flex items-center gap-2 mt-2.5 overflow-x-auto hide-scrollbar">
                               <button onClick={() => setProcessingInbox({ id: i.id, text: i.name, source: 'domus', originalData: i })} className={`px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-500 caption font-bold flex items-center gap-1 shrink-0`}>
                                 <Calculator size={12} /> Hitung
                               </button>
@@ -1193,7 +1191,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           <div className={`rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
             <button onClick={() => setOpenPrepSection(openPrepSection === 'darka' ? '' : 'darka')} className="w-full flex items-center justify-between p-4 bg-black/5 dark:bg-white/5">
               <div className="flex items-center gap-2 text-lime-500 font-bold">
-                <Coins size={18} /> Darka ({inboxItems?.length || 0})
+                <Coins size={18} /> Darka
               </div>
             </button>
             {openPrepSection === 'darka' && (
@@ -1228,7 +1226,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                           ) : null}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 mt-3 overflow-x-auto hide-scrollbar">
+                      <div onClick={centerOnClick} className="flex items-center gap-2 mt-3 overflow-x-auto hide-scrollbar">
                         <button onClick={() => setProcessingInbox(inb)} className={`px-3 py-1.5 rounded-xl bg-lime-500/10 text-lime-500 caption font-bold flex items-center gap-1 shrink-0`}>
                           <Calculator size={12} /> Hitung
                         </button>
@@ -1240,10 +1238,10 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
                         </button>
                         <button onClick={() => {
                           showConfirm(`Hapus jajanan ini dari inbox?`).then(yes => {
-                            if (yes) markInboxClaimed(inb.id).then(() => showToast('Dihapus dari inbox!'));
+                            if (yes) markInboxClaimed(inb.id).then(() => showToast('Dihapus dari inbox'));
                           });
-                        }} title="Buang" className={`p-1.5 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center shrink-0 ml-auto hover:bg-red-500/20 active:scale-95 transition-all`}>
-                          <X size={15} />
+                        }} title="Buang" className={`min-w-[42px] min-h-[42px] rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0 ml-auto hover:bg-rose-500/20 active:scale-95 transition-colors`}>
+                          <X size={16} />
                         </button>
                       </div>
                     </div>
@@ -1304,16 +1302,16 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
           }
           setAssigning(null);
           setAssignSelectedDates([]);
-          showAlert(`Dijadwalkan ke ${selectedCount} hari! 📅`);
+          showAlert(`Dijadwalkan ke ${selectedCount} hari`);
         };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-swipe" onClick={() => { setAssigning(null); setAssignSelectedDates([]); }}>
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-swipe overscroll-none" onClick={() => { setAssigning(null); setAssignSelectedDates([]); }}>
             <div onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-sm rounded-3xl border ${t.border} ${theme === 'dark' ? 'bg-[#0b1f16]/95 backdrop-blur-xl' : 'bg-white/95 backdrop-blur-xl'} p-5 anim-rise`}>
+              className={`w-full max-w-sm rounded-3xl border ${t.border} ${t.bgCardSolid} p-5 anim-rise`}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className={`h2 ${t.textMain} line-clamp-1`}>Jadwalkan "{assigning.name}"</h2>
-                <button onClick={() => { setAssigning(null); setAssignSelectedDates([]); }} className={`p-1.5 rounded-xl ${t.btnBg} ${t.textMuted}`}><X size={16} /></button>
+                <button onClick={() => { setAssigning(null); setAssignSelectedDates([]); }} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl ${t.btnBg} ${t.textMuted}`}><X size={18} /></button>
               </div>
 
               <p className={`caption font-medium ${t.textMuted} mb-4`}>
@@ -1322,7 +1320,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
 
               {/* Sesi Makan */}
               <p className={`caption font-bold mb-1.5 ${t.textMuted}`}>Sesi Makan:</p>
-              <div className="flex gap-1.5 overflow-x-auto hide-scrollbar mb-4">
+              <div onClick={centerOnClick} className="flex gap-1.5 overflow-x-auto hide-scrollbar mb-4">
                 {MEAL_SESSIONS.map(s => (
                   <button key={s.id} onClick={() => setAssignSession(s.id)}
                     className={`shrink-0 px-3 py-2 rounded-xl border caption ${assignSession === s.id ? `${t.bgAccentSoft} ${t.borderAccentSoft} ${t.textAccent}` : `${t.border} ${t.textMuted}`}`}>
@@ -1360,7 +1358,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
               </div>
 
               <button disabled={selectedCount === 0} onClick={handleApply}
-                className={`w-full py-3.5 rounded-2xl ${t.bgAccent} body-lg shadow-glow disabled:opacity-40`}>
+                className={`w-full min-h-[48px] py-3.5 rounded-2xl ${t.bgAccent} body-lg disabled:opacity-40`}>
                 Terapkan ke {selectedCount} Hari
               </button>
             </div>
@@ -1407,7 +1405,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
             <input type="time" value={eating.time} onChange={(e) => setEating({ ...eating, time: e.target.value })}
               className={`w-full px-4 py-3 rounded-2xl border ${t.border} ${t.bgSunken} ${t.textMain} body-md outline-none mb-4`} />
 
-            <button onClick={confirmEat} className={`w-full py-3.5 rounded-2xl ${t.bgAccent} body-lg shadow-glow flex items-center justify-center gap-2`}>
+            <button onClick={confirmEat} className={`w-full min-h-[48px] py-3.5 rounded-2xl ${t.bgAccent} body-lg flex items-center justify-center gap-2`}>
               <Utensils size={16} /> Catat
             </button>
           </div>
@@ -1470,7 +1468,7 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
               } else if (processingInbox.source === 'lomeal') {
                 saveMealPrepsFn(mealPreps.map(b => b.id === processingInbox.id ? { ...b, perPortion: nutrition } : b));
               }
-              showToast('Nutrisi berhasil dihitung & disimpan! 📊');
+              showToast('Nutrisi berhasil dihitung & disimpan');
             } catch (e) {
               console.error('Failed to save nutrition:', e);
             }
@@ -1489,10 +1487,10 @@ const ProgramTab = ({ t, theme, user, logymUser, domusItems, domusLocations, rec
             }
             
             setProcessingInbox(null);
-            showToast(`Dimasukkan ke jadwal ${session} hari ini! ✅`);
+            showToast(`Dimasukkan ke jadwal ${session} hari ini`);
           }}
           onSaveToDomus={async (parsedData) => {
-            showToast(`'${parsedData.name}' disimpan ke kulkas Domus!`);
+            showToast(`'${parsedData.name}' disimpan ke kulkas Domus`);
             await markInboxClaimed(processingInbox.id);
             setProcessingInbox(null);
           }}

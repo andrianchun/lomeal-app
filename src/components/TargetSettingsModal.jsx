@@ -132,8 +132,8 @@ const TargetSettingsModal = ({ t, theme, profile, logymUser, burnedTotal = 0, sa
               <div className="grid grid-cols-4 gap-2 text-center">
                 {[['Kkal', dynamicPreview.kcal], ['Protein', `${dynamicPreview.protein}g`], ['Karbo', `${dynamicPreview.carbs}g`], ['Lemak', `${dynamicPreview.fat}g`]].map(([label, val]) => (
                   <div key={label}>
-                    <p className={`font-black text-sm ${t.textMain}`}>{val}</p>
-                    <p className={`text-[9px] font-bold ${t.textMuted} uppercase`}>{label}</p>
+                    <p className={`font-bold text-sm ${t.textMain}`}>{val}</p>
+                    <p className={`caption font-semibold ${t.textMuted}`}>{label}</p>
                   </div>
                 ))}
               </div>
@@ -145,7 +145,7 @@ const TargetSettingsModal = ({ t, theme, profile, logymUser, burnedTotal = 0, sa
               <p className={`caption ${t.textMuted} ${logymUser && Number(burnedTotal) > 0 ? 'mt-1' : 'mt-2'}`}>Natrium: <span className={t.textMain}>{dynamicPreview.sodium}mg</span>{dietProfile === 'dash' && ' (diperketat mode DASH)'}</p>
               {preview.kcalFloored && (
                 <p className="caption text-amber-500 font-bold mt-2">
-                  ⚠️ Target dipotong ke {preview.kcal}kkal (batas aman minimum) — deltamu bakal bikin asupan di bawah ambang aman kalau dituruti apa adanya.
+                  Target dipotong ke {preview.kcal} kkal (batas aman minimum) — deltamu bakal bikin asupan di bawah ambang aman kalau dituruti apa adanya.
                 </p>
               )}
             </div>
@@ -245,29 +245,29 @@ const TargetSettingsModal = ({ t, theme, profile, logymUser, burnedTotal = 0, sa
             {waterCalcOpen && (
               <div className={`p-4 rounded-b-2xl rounded-t-none border-x border-b ${t.border} ${theme === 'dark' ? 'bg-white/5' : 'bg-black/5'} space-y-4`}>
                  {medicalHistory.includes('CKD (Gagal Ginjal)') && (
-                   <p className="caption text-red-500 font-bold mb-1">⚠️ Kondisi CKD terdeteksi. Target air dibatasi (~1000ml).</p>
+                   <p className="caption text-rose-500 font-bold mb-1">Kondisi CKD terdeteksi. Target air dibatasi (~1000ml).</p>
                  )}
                  <div>
-                   <p className={`text-[10px] uppercase font-bold ${t.textMuted} mb-1.5 tracking-wide`}>Cuaca</p>
+                   <p className={`caption font-bold ${t.textMuted} mb-1.5`}>Cuaca</p>
                    <div className="flex gap-2">
                      {[{id:'normal', l:'Normal'}, {id:'hot', l:'Panas'}, {id:'very_hot', l:'Sangat Panas'}].map(o => (
-                       <button key={o.id} onClick={() => setWaterWeather(o.id)} className={`flex-1 py-2 text-xs font-bold rounded-xl border transition-all ${waterWeather === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-md` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
+                       <button key={o.id} onClick={() => setWaterWeather(o.id)} className={`flex-1 min-h-[42px] py-2 text-sm font-bold rounded-xl border transition-colors ${waterWeather === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-sm` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
                      ))}
                    </div>
                  </div>
                  <div>
-                   <p className={`text-[10px] uppercase font-bold ${t.textMuted} mb-1.5 tracking-wide`}>Aktivitas</p>
+                   <p className={`caption font-bold ${t.textMuted} mb-1.5`}>Aktivitas</p>
                    <div className="flex gap-2">
                      {[{id:'light', l:'Ringan'}, {id:'moderate', l:'Sedang'}, {id:'heavy', l:'Berat'}].map(o => (
-                       <button key={o.id} onClick={() => setWaterActivity(o.id)} className={`flex-1 py-2 text-xs font-bold rounded-xl border transition-all ${waterActivity === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-md` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
+                       <button key={o.id} onClick={() => setWaterActivity(o.id)} className={`flex-1 min-h-[42px] py-2 text-sm font-bold rounded-xl border transition-colors ${waterActivity === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-sm` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
                      ))}
                    </div>
                  </div>
                  <div>
-                   <p className={`text-[10px] uppercase font-bold ${t.textMuted} mb-1.5 tracking-wide`}>Kondisi Khusus</p>
+                   <p className={`caption font-bold ${t.textMuted} mb-1.5`}>Kondisi Khusus</p>
                    <div className="flex flex-wrap gap-2">
                      {[{id:'none', l:'Tidak Ada'}, {id:'pregnancy', l:'Hamil'}, {id:'breastfeeding', l:'Menyusui'}, {id:'fever', l:'Demam'}].map(o => (
-                       <button key={o.id} onClick={() => setWaterCondition(o.id)} className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all ${waterCondition === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-md` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
+                       <button key={o.id} onClick={() => setWaterCondition(o.id)} className={`min-h-[42px] px-3 py-2 text-sm font-bold rounded-xl border transition-colors ${waterCondition === o.id ? `${t.bgAccent} ${t.borderAccent} text-white shadow-sm` : `${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white border-black/10'} ${t.textMuted}`}`}>{o.l}</button>
                      ))}
                    </div>
                  </div>

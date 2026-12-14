@@ -1,5 +1,5 @@
 import { db } from '../firebase';
-import { collection, onSnapshot, query, where, doc, updateDoc, serverTimestamp, setDoc, addDoc, getDocs, runTransaction, arrayUnion } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, limit, doc, updateDoc, serverTimestamp, setDoc, addDoc, getDocs, runTransaction, arrayUnion } from 'firebase/firestore';
 import { deductStock } from './stockConverter.js';
 
 // Pencocokan nama bahan pindah ke modul murni (bisa dites tanpa Firestore) — di-re-export dari
@@ -7,7 +7,7 @@ import { deductStock } from './stockConverter.js';
 export { matchDomusItem } from './recipeStock.js';
 
 export async function fetchDomusItems(uid) {
-  const q = query(collection(db, 'domus_items'), where('uid', '==', uid));
+  const q = query(collection(db, 'domus_items'), where('uid', '==', uid), limit(300));
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
@@ -15,7 +15,7 @@ export async function fetchDomusItems(uid) {
 }
 
 export function subscribeDomusItems(uid, cb) {
-  const q = query(collection(db, 'domus_items'), where('uid', '==', uid));
+  const q = query(collection(db, 'domus_items'), where('uid', '==', uid), limit(300));
   return onSnapshot(q, (snap) => {
     // `isFood` = flag "kebaca Lomeal", dicentang di Domus (defaultnya ikut jenis lokasi).
     const items = snap.docs
@@ -26,7 +26,7 @@ export function subscribeDomusItems(uid, cb) {
 }
 
 export function subscribeDomusLocations(uid, cb) {
-  const q = query(collection(db, 'domus_locations'), where('uid', '==', uid));
+  const q = query(collection(db, 'domus_locations'), where('uid', '==', uid), limit(100));
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
     (err) => console.error('[domus_locations] error:', err));
 }

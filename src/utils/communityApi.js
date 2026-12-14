@@ -179,7 +179,7 @@ export const addComment = async (postId, { userId, userName, userPhoto, text }, 
 
 export const getComments = async (postId) => {
   try {
-    const q = query(collection(db, 'logym_community_posts', postId, 'comments'), orderBy('timestamp', 'asc'));
+    const q = query(collection(db, 'logym_community_posts', postId, 'comments'), orderBy('timestamp', 'asc'), limit(100));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (err) {
@@ -285,7 +285,7 @@ export const getNotifications = async (userId, limitCount = 30) => {
 
 export const markNotificationsRead = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', userId), where('read', '==', false));
+    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', userId), where('read', '==', false), limit(200));
     const snap = await getDocs(q);
     const batch = writeBatch(db);
     snap.docs.forEach(d => batch.update(d.ref, { read: true }));
@@ -327,7 +327,7 @@ export const updateUserProfileInFeed = async (userId, newName, newPhoto, newUser
       await setDoc(userRef, userUpdate, { merge: true });
     }
 
-    const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId));
+    const postsQuery = query(collection(db, 'logym_community_posts'), where('userId', '==', userId), limit(450));
     const snap = await getDocs(postsQuery);
 
     const postUpdate = {};

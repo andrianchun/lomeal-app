@@ -1,11 +1,11 @@
-// Ekstensi `.js` ditulis eksplisit (beda dari import lain di repo ini) supaya modul ini —
-// dan modul murni yang mengimpornya — bisa dijalanin Node langsung buat tes. Vite cuek.
+// @generated from E:\CODING\_shared\stockConverter.js — JANGAN edit di repo ini!
+// Edit master di E:\CODING\_shared\ lalu jalankan: node E:\CODING\_shared\sync.mjs
+// Ekstensi `.js` ditulis eksplisit supaya modul murni ini bisa dijalankan Node langsung buat tes.
 import { normalizeUnit, URT_DICTIONARY } from './urtMapping.js';
 
 // Parsing string jumlah gaya lama: "1 kg", "500g", "2.5 liter", "1/2 panci", "5 buah".
 // Dipakai buat item Domus yang dibuat sebelum ada `qtyValue`/`qtyUnit`, DAN buat string jumlah
-// mentah yang dikirim Darka — parser struk nyalin apa adanya, termasuk bentuk "x 1" / "2x".
-// Kembarannya ada di domus-app/src/lib/stockConverter.js; dua-duanya harus tetap sama.
+// mentah yang dikirim Darka — parser struk menyalin apa adanya, termasuk bentuk "x 1" / "2x".
 export function parseQuantityString(str) {
   if (!str) return null;
 
@@ -20,32 +20,13 @@ export function parseQuantityString(str) {
   const val = Number(match[1]);
   if (isNaN(val)) return null;
 
-  // Satuannya dinormalin di sini, bukan dibiarkan mentah: tanpa ini "2 ltr" kesimpen sebagai
-  // satuan 'ltr' dan gak nyambung sama 'l' punya Domus.
+  // Satuannya dinormalin di sini agar "2 ltr" -> 'l' dan cocok antara Domus dan LoMeal.
   return { value: val, unit: normalizeUnit(match[2]), originalStr: str };
 }
 
-/** Stok sebuah item Domus sebagai angka. `qtyValue` menang; string lama cuma cadangan. */
-export function itemStock(item) {
-  if (!item) return null;
-  if (typeof item.qtyValue === 'number' && Number.isFinite(item.qtyValue)) {
-    return { value: item.qtyValue, unit: item.qtyUnit || '' };
-  }
-  const parsed = parseQuantityString(item.quantity);
-  return parsed ? { value: parsed.value, unit: parsed.unit } : null;
-}
-
-export const formatStock = (stock) =>
-  stock ? `${Number(Math.round(stock.value + 'e2') + 'e-2')} ${stock.unit || ''}`.trim() : '';
-
 /**
  * Berat 1 satuan dalam gram/ml. null = satuan gak bisa dikonversi ("pack", "secukupnya").
- * Satu-satunya tempat tabel konversi dibaca — sebelumnya logika ini disalin di deductStock DAN
- * stockInGrams, dan yang satu gampang beda kalau yang lain diubah.
- *
- * `item.unitGrams` menang atas tabel umum: URT_DICTIONARY cuma rata-rata kasar (buah = 100 g),
- * padahal "1 pcs kecap = 40 ml" itu spesifik per produk. Sama persis dengan
- * domus-app/src/lib/stockConverter.js — dua app baca dokumen yang sama, hitungannya gak boleh beda.
+ * Satu-satunya tempat tabel konversi dibaca supaya Domus dan LoMeal menghitung angka yang sama.
  */
 export function unitToGrams(unit, item = null) {
   const u = normalizeUnit(unit);
@@ -63,12 +44,31 @@ export function unitToGrams(unit, item = null) {
   return URT_DICTIONARY[u] > 0 ? URT_DICTIONARY[u] : null;
 }
 
+/** Ubah `value` dari satuan `from` ke satuan `to`. null kalau salah satunya gak bisa dikonversi. */
+export function convertUnit(value, from, to, item = null) {
+  if (normalizeUnit(from) === normalizeUnit(to)) return value;
+  const a = unitToGrams(from, item);
+  const b = unitToGrams(to, item);
+  if (a == null || b == null) return null;
+  return Number(Math.round((value * a) / b + 'e4') + 'e-4');
+}
+
+/** Stok sebuah item Domus sebagai angka. `qtyValue` menang; string lama cuma cadangan. */
+export function itemStock(item) {
+  if (!item) return null;
+  if (typeof item.qtyValue === 'number' && Number.isFinite(item.qtyValue)) {
+    return { value: item.qtyValue, unit: item.qtyUnit || '' };
+  }
+  const parsed = parseQuantityString(item.quantity);
+  return parsed ? { value: parsed.value, unit: parsed.unit } : null;
+}
+
+export const formatStock = (stock) =>
+  stock ? `${Number(Math.round(stock.value + 'e2') + 'e-2')} ${stock.unit || ''}`.trim() : '';
+
 /**
  * Kurangi stok sebuah item Domus sebanyak `deductedGrams` gram/ml.
- *
- * Mengembalikan `ok: false` kalau jumlahnya tidak bisa dihitung (kosong, satuan tak dikenal
- * seperti "secukupnya"). Itu BEDA dari habis: versi lama mengembalikan `null` untuk keduanya
- * dan pemanggil menganggapnya habis, sehingga bahan tanpa jumlah terhapus setelah sekali masak.
+ * Mengembalikan `ok: false` kalau jumlahnya tidak bisa dihitung (kosong / satuan tak dikenal).
  */
 export function deductStock(item, deductedGrams) {
   const stock = itemStock(item);

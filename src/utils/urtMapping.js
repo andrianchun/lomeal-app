@@ -1,3 +1,5 @@
+// @generated from E:\CODING\_shared\urtMapping.js — JANGAN edit di repo ini!
+// Edit master di E:\CODING\_shared\ lalu jalankan: node E:\CODING\_shared\sync.mjs
 // Tabel Konversi Satuan URT (Ukuran Rumah Tangga) ke Gram
 // Nilai ini merupakan nilai pendekatan/estimasi standar.
 
@@ -63,8 +65,8 @@ export const SYNONYMS = {
   gr: 'g',
   grm: 'g',
   gram: 'g',
-  // Ejaan yang muncul di nota belanja (dibaca Darka dari struk) — dipetakan ke satuan di
-  // domus-app/src/lib/items.js#UNITS supaya Domus, Darka, dan Lomeal ngomongin satuan yang sama.
+  // Ejaan yang muncul di nota belanja (dibaca Darka dari struk) — dipetakan ke satuan baku
+  // supaya Domus, Darka, dan LoMeal berbicara dengan kosakata satuan yang sama.
   kilo: 'kg',
   kilogram: 'kg',
   kgs: 'kg',
@@ -128,7 +130,7 @@ export const calculateGramsFromURT = (qty, unit) => {
   if (URT_DICTIONARY[normUnit]) {
     return Number(qty) * URT_DICTIONARY[normUnit];
   }
-  
+
   return null;
 };
 
@@ -214,13 +216,13 @@ export const parseQuickInput = (input) => {
   if (!text) return { term: '', qty: 1, unit: null, explicitGrams: null };
 
   // 1. Grams / ml explicit: 'pisang 150g' atau '150 gram pisang'
-  const mGramPrefix = text.match(/^(\d+(?:[\.,]\d+)?)\s*(?:gram|g|ml)\s+([\D]+)$/i);
+  const mGramPrefix = text.match(/^(\d+(?:[.,]\d+)?)\s*(?:gram|g|ml)\s+([\D]+)$/i);
   if (mGramPrefix) {
     const grams = parseFloat(mGramPrefix[1].replace(',', '.'));
     const term = mGramPrefix[2].trim();
     return { term, qty: 1, unit: 'g', explicitGrams: grams };
   }
-  const mGramSuffix = text.match(/^([\D]+?)\s+(\d+(?:[\.,]\d+)?)\s*(?:gram|g|ml)$/i);
+  const mGramSuffix = text.match(/^([\D]+?)\s+(\d+(?:[.,]\d+)?)\s*(?:gram|g|ml)$/i);
   if (mGramSuffix) {
     const grams = parseFloat(mGramSuffix[2].replace(',', '.'));
     const term = mGramSuffix[1].trim();
@@ -235,12 +237,12 @@ export const parseQuickInput = (input) => {
   }
 
   // 3. Pattern '[Qty] [Unit] [Name]' -> '2 buah pisang', '2 porsi nasi', atau '2 telur rebus'
-  const mPrefix = text.match(/^(\d+(?:[\.,]\d+)?|\d+\/\d+|setengah|seperempat)\s*([a-zA-Z]+)?\s+([\D]+)$/i);
+  const mPrefix = text.match(/^(\d+(?:[.,]\d+)?|\d+\/\d+|setengah|seperempat)\s*([a-zA-Z]+)?\s+([\D]+)$/i);
   if (mPrefix) {
     let q = parseFloat(mPrefix[1].replace(',', '.'));
     if (mPrefix[1].toLowerCase() === 'setengah') q = 0.5;
     if (mPrefix[1].toLowerCase() === 'seperempat') q = 0.25;
-    
+
     // Periksa apakah kata kedua benar-benar satuan yang sah
     if (mPrefix[2] && isRecognizedUnit(mPrefix[2])) {
       const u = normalizeUnit(mPrefix[2]);
@@ -257,7 +259,7 @@ export const parseQuickInput = (input) => {
   }
 
   // 4. Pattern '[Name] [Qty] [Unit]' -> 'pisang 2 buah' atau 'pisang 2'
-  const mSuffix = text.match(/^([\D]+?)\s+(\d+(?:[\.,]\d+)?|\d+\/\d+|setengah|seperempat)\s*([a-zA-Z]+)?$/i);
+  const mSuffix = text.match(/^([\D]+?)\s+(\d+(?:[.,]\d+)?|\d+\/\d+|setengah|seperempat)\s*([a-zA-Z]+)?$/i);
   if (mSuffix) {
     let q = parseFloat(mSuffix[2].replace(',', '.'));
     if (mSuffix[2].toLowerCase() === 'setengah') q = 0.5;
@@ -269,6 +271,3 @@ export const parseQuickInput = (input) => {
 
   return { term: text, qty: 1, unit: null, explicitGrams: null };
 };
-
-
-

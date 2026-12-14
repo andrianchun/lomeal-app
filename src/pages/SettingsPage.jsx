@@ -1,48 +1,27 @@
 // src/pages/SettingsPage.jsx — port struktur 3-tab dari lyfit.app/src/modals/SettingsModal.jsx
 // (Preferensi/FAQ/Lanjutan), diadaptasi untuk Lomeal. Field yang dilewati (Jarak km/mi,
 // Apple Health, Kepribadian/Memori Lomy BELUM punya chat-consumer) dijelaskan inline.
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  X, Moon, Sun, Globe, Volume2, VolumeX, Timer, Download, Upload, CalendarDays,
+  X, Moon, Sun, Globe, Volume2, VolumeX, Timer, Upload, CalendarDays,
   Bell, BellOff, Clock, Activity, Scale, Ruler, Thermometer, Plus,
   MessageCircle, Brain, HelpCircle, ChevronDown, Copy, Lock, RefreshCw, DownloadCloud, Camera,
-  FileText, ShieldCheck, ChevronRight
+  FileText, ShieldCheck, ChevronRight, Search, Check, Share2
 } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import { getLang } from '../i18n';
+import { SUPPORTED_LANGUAGES, normalizeLangCode } from '../utils/i18n';
+import LanguageFlag from '../components/LanguageFlag';
+import { centerOnClick } from '../utils/stripCenter';
 import AdminDashboard from './AdminDashboard';
 import LegalModal from '../components/LegalModal';
 import useBackClose from '../hooks/useBackClose';
 
-const FAQ_ITEMS_ID = [
-  { q: 'Bagaimana cara sinkronisasi data antar HP dan laptop?', a: 'Cukup login pakai akun Google yang sama di semua perangkat. Data otomatis tersinkron lewat cloud dalam hitungan detik.' },
-  { q: 'Kenapa saya tidak bisa pakai fitur Lomy (scan foto/Magic Prompt)?', a: 'Lomeal menggunakan kuota server bersama. Jika kuota server sedang habis, Anda bisa memasukkan Gemini API Key pribadi di tab Lanjutan di bawah untuk melewati batas harian tersebut.' },
-  { q: 'Bagaimana cara menambah bahan makanan yang tidak ada di Database?', a: 'Buka tab Database, klik "+ Tambah Bahan", isi manual atau foto label gizi kemasan (Lomy akan baca otomatis).' },
-  { q: 'Apa itu Smart Warning?', a: 'Peringatan otomatis (kuning/merah) di Dashboard kalau asupan natrium/gula/kolesterol/purin mendekati atau melewati batas harian. Berjalan offline, tanpa Lomy.' },
-  { q: 'Bagaimana cara membuat resep sendiri?', a: 'Buka tab Resep, buat resep dari bahan-bahan di Database, lalu bisa dijadwalkan otomatis ke Meal Prep di Kalender.' },
-  { q: 'Apa bedanya Evaluasi Mingguan dengan Smart Warning?', a: 'Smart Warning otomatis & instan (logika lokal). Evaluasi Mingguan cuma jalan kalau kamu pencet tombolnya sendiri di tab Histori — Lomy menulis 1 paragraf umpan balik dari data 7 hari terakhir.' },
-  { q: 'Bagaimana cara pakai fitur Social Hub?', a: 'Klik ikon avatar di pojok kanan atas. Akun Lomeal & Logym otomatis satu identitas sejak kamu login (Google Sign-In yang sama) — tidak ada langkah "hubungkan" manual — jadi langsung bisa posting, follow, dan lihat feed gabungan Lomeal+Logym.' },
-  { q: 'Data saya aman gak kalau ganti HP?', a: 'Aman — sinkron otomatis lewat akun. Kamu juga bisa backup manual (export/import JSON) di tab Lanjutan.' },
-  { q: 'Bisa gak lacak air minum?', a: 'Bisa — di tab Catat ada ikon gelas air, tap buat +200ml, atau tap ikon pensil buat input angka presisi.' },
-  { q: 'Bagaimana cara ganti tema, bahasa, atau satuan?', a: 'Semua ada di tab Preferensi ini.' },
-];
-
-const FAQ_ITEMS_EN = [
-  { q: 'How do I sync data across my phone and laptop?', a: 'Just log in with the same Google account on all devices. Data syncs automatically via the cloud within seconds.' },
-  { q: "Why can't I use the Lomy features (photo scan/Magic Prompt)?", a: 'Lomeal uses a shared backend quota. If the quota is exhausted, you can put your own personal Gemini API Key in the Advanced tab below to bypass the limit.' },
-  { q: 'How do I add a food item not in the Database?', a: 'Open the Database tab, tap "+ Add Ingredient", fill it in manually or photograph a packaged nutrition label (Lomy reads it automatically).' },
-  { q: 'What is Smart Warning?', a: 'Automatic warnings (yellow/red) on the Dashboard when sodium/sugar/cholesterol/purine intake nears or exceeds the daily limit. Runs offline, no Lomy needed.' },
-  { q: 'How do I create my own recipe?', a: 'Open the Recipes tab, build a recipe from Database ingredients, then optionally schedule it to Meal Prep on the Calendar.' },
-  { q: "What's the difference between Weekly Evaluation and Smart Warning?", a: 'Smart Warning is automatic and instant (local logic). Weekly Evaluation only runs when you tap the button yourself in the History tab — Lomy writes one feedback paragraph from your last 7 days of data.' },
-  { q: 'How do I use the Social Hub?', a: 'Tap the avatar icon in the top-right corner. Your Lomeal and Logym accounts are automatically the same identity once you’re signed in (same Google Sign-In) — no manual "connect" step — so you can post, follow, and see a combined Lomeal+Logym feed right away.' },
-  { q: 'Is my data safe if I switch phones?', a: 'Yes — it syncs automatically via your account. You can also manually back up (export/import JSON) in the Advanced tab.' },
-  { q: 'Can I track water intake?', a: 'Yes — in the Log tab there\'s a water glass icon, tap for +200ml, or tap the pencil icon to enter a precise number.' },
-  { q: 'How do I change theme, language, or units?', a: 'All in this Preferences tab.' },
-];
-
 const AI_PERSONAS = [
-  { key: 'santai', emoji: '😄', label: 'Santai' },
-  { key: 'tegas', emoji: '💪', label: 'Tegas' },
-  { key: 'empatik', emoji: '🤗', label: 'Empatik' },
+  { key: 'santai', label: 'Santai' },
+  { key: 'tegas', label: 'Tegas' },
+  { key: 'empatik', label: 'Empatik' },
 ];
 
 const Toggle2 = ({ leftLabel, rightLabel, leftActive, onLeft, onRight, t, leftIcon: LeftIcon, rightIcon: RightIcon, widthClass = "w-32" }) => (
@@ -73,7 +52,7 @@ const Row = ({ icon: Icon, label, t, children, first }) => (
 const Section = ({ title, icon: Icon, t, children }) => (
   <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-2`}>
     {title && (
-      <p className={`body-md ${t.textMuted} uppercase tracking-wider mb-2 flex items-center gap-2`}>
+      <p className={`h3 ${t.textMuted} mb-2 flex items-center gap-2`}>
         {Icon && <Icon size={16} />} {title}
       </p>
     )}
@@ -82,14 +61,22 @@ const Section = ({ title, icon: Icon, t, children }) => (
 );
 
 const SettingsPage = ({
-  t, theme, settings = {}, updateSetting, logymUser, logymApiKeys = [],
-  onClose, onLogout, showAlert, showConfirm,
+  t, theme, lang: langProp, settings = {}, updateSetting, logymUser, logymApiKeys = [],
+  onClose, onLogout, showAlert, showToast, showConfirm,
   exportData, handleImportFile,
   onToggleHealthConnect, healthConnected, healthAvailable, onHcBackfill,
   onDeleteAccount, syncAllNutritionToLogym, lomealUser,
   otaAvailable, otaState, currentVer, onUpdateApp, downloadProgress,
 }) => {
-  useBackClose(true, onClose); // cuma di-mount selagi kebuka — mount = buka, unmount = tutup
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [langSearchQuery, setLangSearchQuery] = useState('');
+  useBackClose(true, () => {
+    if (showLanguagePicker) {
+      setShowLanguagePicker(false);
+      return;
+    }
+    onClose();
+  });
   const [activeTab, setActiveTab] = useState('preferensi');
   const [hcBackfilling, setHcBackfilling] = useState(false);
   const [hcConnecting, setHcConnecting] = useState(false);
@@ -131,7 +118,15 @@ const SettingsPage = ({
 
   // Swipe kiri/kanan pindah tab Preferensi/FAQ/Lanjutan — pola sama kayak swipe lokal
   // ProfileModal Logym (modal ini udah .no-swipe jadi gak bentrok sama swipe global App.jsx).
-  const isAdmin = lomealUser?.email === 'untheryan@gmail.com';
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!lomealUser?.uid) { setIsAdmin(false); return; }
+    getDoc(doc(db, 'logym_admins', lomealUser.uid))
+      .then((snap) => { if (!cancelled) setIsAdmin(snap.exists()); })
+      .catch(() => { if (!cancelled) setIsAdmin(false); });
+    return () => { cancelled = true; };
+  }, [lomealUser?.uid]);
   const SETTINGS_TABS = ['preferensi', 'faq', 'lanjutan', ...(isAdmin ? ['admin'] : [])];
   const swipeRef = useRef({ x: 0, y: 0 });
   const handleSwipeStart = (e) => {
@@ -149,34 +144,45 @@ const SettingsPage = ({
     }
   };
   const language = settings.language || 'ID';
-  const lang = getLang(language);
-  const faqItems = language === 'EN' ? FAQ_ITEMS_EN : FAQ_ITEMS_ID;
+  const normalizedLangCode = normalizeLangCode(language);
+  const lang = langProp || getLang(normalizedLangCode);
+  const faqItems = lang.faqItems || getLang(normalizedLangCode).faqItems;
   const units = settings.units || {};
   const userApiKeys = settings.userApiKeys || [];
 
+  const filteredLanguages = useMemo(() => {
+    const q = langSearchQuery.trim().toLowerCase();
+    if (!q) return SUPPORTED_LANGUAGES;
+    return SUPPORTED_LANGUAGES.filter((item) => (
+      item.name.toLowerCase().includes(q)
+      || item.nativeName.toLowerCase().includes(q)
+      || item.code.toLowerCase().includes(q)
+    ));
+  }, [langSearchQuery]);
+
   return (
-    <div className={`fixed inset-0 z-[999] ${t.bgApp} flex flex-col animate-in slide-in-from-bottom-full duration-300 no-swipe`}
+    <div className={`fixed inset-0 z-[999] ${t.bgApp} flex flex-col animate-in slide-in-from-bottom-full duration-300 no-swipe overscroll-none`}
       onTouchStart={handleSwipeStart} onTouchEnd={handleSwipeEnd}>
       <div className={`relative px-4 pt-safe pb-4 border-b ${t.border} shrink-0 flex items-center justify-between`}>
-        <h1 className={`text-2xl font-black ${t.textMain} tracking-tight`}>{lang.settings}</h1>
-        <button onClick={onClose} className={`p-2 rounded-full ${t.btnBg}`}>
+        <h1 className={`text-2xl font-extrabold ${t.textMain} tracking-tight`}>{lang.settings}</h1>
+        <button onClick={onClose} aria-label={lang.close || 'Tutup'} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg}`}>
           <X size={20} className={t.textMain} />
         </button>
       </div>
 
-      <div className={`flex border-b ${t.border} px-2 shrink-0 overflow-x-auto hide-scrollbar`}>
+      <div onClick={centerOnClick} className={`flex border-b ${t.border} px-2 shrink-0 overflow-x-auto hide-scrollbar`}>
         {[['preferensi', lang.tabPreferensi], ['faq', lang.tabFaq], ['lanjutan', lang.tabLanjutan], ...(isAdmin ? [['admin', 'Admin']] : [])].map(([id, label]) => (
           <button
             key={id}
             onClick={() => setActiveTab(id)}
-            className={`flex-1 py-3 text-sm font-bold border-b-2 whitespace-nowrap px-4 transition-colors ${activeTab === id ? `${t.borderAccent} ${t.textMain}` : `border-transparent ${t.textMuted}`}`}
+            className={`flex-1 min-h-[44px] py-3 text-sm font-bold border-b-2 whitespace-nowrap px-4 transition-colors ${activeTab === id ? `${t.borderAccent} ${t.textMain}` : `border-transparent ${t.textMuted}`}`}
           >
             {label}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+      <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-6">
         {activeTab === 'preferensi' && (
           <div className="space-y-4 animate-in fade-in duration-300">
             <Section t={t}>
@@ -185,8 +191,17 @@ const SettingsPage = ({
                   onLeft={() => updateSetting('theme', 'dark')} onRight={() => updateSetting('theme', 'light')} />
               </Row>
               <Row icon={Globe} label={lang.lang} t={t}>
-                <Toggle2 t={t} leftLabel="ID" rightLabel="EN" leftActive={language === 'ID'}
-                  onLeft={() => updateSetting('language', 'ID')} onRight={() => updateSetting('language', 'EN')} />
+                <button
+                  type="button"
+                  onClick={() => { setLangSearchQuery(''); setShowLanguagePicker(true); }}
+                  className={`min-h-[42px] max-w-[62%] px-3.5 py-2 rounded-full ${t.btnBg} flex items-center gap-2 hover:opacity-90 active:scale-[0.98] transition-[color,background-color,opacity,transform]`}
+                >
+                  <LanguageFlag locale={lang?.locale || 'id-ID'} className="w-5 h-3.5" />
+                  <span className={`text-sm font-bold ${t.textMain} truncate`}>
+                    {lang?.nativeName || 'Bahasa Indonesia'}
+                  </span>
+                  <ChevronRight size={16} className={`${t.textMuted} shrink-0`} />
+                </button>
               </Row>
               <Row icon={Clock} label={lang.timeFormat} t={t}>
                 <Toggle2 t={t} leftLabel="24 Jam" rightLabel="12 Jam" leftActive={(settings.timeFormat || localStorage.getItem('lomeal_time_format') || '24h') !== '12h'}
@@ -201,14 +216,14 @@ const SettingsPage = ({
                 <Toggle2 t={t} leftLabel={lang.monday} rightLabel={lang.sunday} leftActive={settings.weekStartDay !== 0}
                   onLeft={() => updateSetting('weekStartDay', 1)} onRight={() => updateSetting('weekStartDay', 0)} />
               </Row>
-              <Row icon={Camera} label="Simpan Foto Otomatis" t={t}>
-                <Toggle2 t={t} leftLabel="Ya" rightLabel="Tidak" leftActive={autoSaveCamera}
+              <Row icon={Camera} label={lang.savePhotoAuto || 'Simpan Foto Otomatis'} t={t}>
+                <Toggle2 t={t} leftLabel={lang.yes || 'Ya'} rightLabel={lang.no || 'Tidak'} leftActive={autoSaveCamera}
                   onLeft={() => { setAutoSaveCamera(true); localStorage.setItem('lomeal_autosave_camera', 'true'); }}
                   onRight={() => { setAutoSaveCamera(false); localStorage.setItem('lomeal_autosave_camera', 'false'); }} />
               </Row>
             </Section>
 
-            <p className={`body-md ${t.textMuted} uppercase tracking-wider pt-2`}>{lang.unitSection}</p>
+            <p className={`h3 ${t.textMuted} pt-2`}>{lang.unitSection}</p>
             <Section t={t}>
               <Row icon={Scale} label={lang.weight} t={t} first>
                 <Toggle2 t={t} leftLabel="Kg" rightLabel="Lbs" leftActive={units.weight !== 'lbs'}
@@ -245,18 +260,18 @@ const SettingsPage = ({
                       <ChevronDown size={16} className={`shrink-0 ${t.textMuted} transition-transform duration-200 ${openFaqIndex === i ? 'rotate-180' : ''}`} />
                     </button>
                     {openFaqIndex === i && (
-                      <p className={`text-xs ${t.textMuted} leading-relaxed pb-3 pr-6 animate-in fade-in duration-200`}>{item.a}</p>
+                      <p className={`body-md ${t.textMuted} leading-relaxed pb-3 pr-6 animate-in fade-in duration-200`}>{item.a}</p>
                     )}
                   </div>
                 ))}
               </div>
             </Section>
 
-            <Section title="Dokumen Hukum" icon={FileText} t={t}>
+            <Section title={lang.legalDocs || 'Dokumen Hukum'} icon={FileText} t={t}>
               <div className="space-y-1">
                 {[
-                  ['tos', FileText, 'Syarat & Ketentuan'],
-                  ['privacy', ShieldCheck, 'Kebijakan Privasi'],
+                  ['tos', FileText, lang.terms || 'Syarat & Ketentuan'],
+                  ['privacy', ShieldCheck, lang.privacy || 'Kebijakan Privasi'],
                 ].map(([type, Icon, label]) => (
                   <button key={type} onClick={() => setLegalType(type)}
                     className="w-full flex items-center gap-3 py-3 text-left">
@@ -274,7 +289,15 @@ const SettingsPage = ({
 
         {activeTab === 'admin' && isAdmin && (
           <div className="animate-in fade-in duration-300">
-            <AdminDashboard user={lomealUser} t={t} embedded={true} />
+            <AdminDashboard
+              user={lomealUser}
+              t={t}
+              embedded={true}
+              isAdmin={isAdmin}
+              showConfirm={showConfirm}
+              showAlert={showAlert}
+              showToast={showToast}
+            />
           </div>
         )}
 
@@ -311,16 +334,16 @@ const SettingsPage = ({
                 >
                   <Plus size={16} /> {lang.addApiKey}
                 </button>
-                <p className={`text-[10px] ${t.textMuted} leading-tight`}>{lang.apiHint}</p>
-                <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 text-xs font-bold ${t.textAccent}`}>
+                <p className={`caption ${t.textMuted} leading-tight`}>{lang.apiHint}</p>
+                <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 caption font-bold ${t.textAccent}`}>
                   Ambil API Key Gemini gratis →
                 </a>
               </div>
 
               {logymUser && logymApiKeys.length > 0 && (
                 <div className={`mt-3 pt-3 border-t ${t.border} space-y-2`}>
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${t.textMuted} flex items-center gap-1.5`}>
-                    <Lock size={10} /> {lang.fromLogym}
+                  <p className={`caption font-bold ${t.textMuted} flex items-center gap-1.5`}>
+                    <Lock size={14} /> {lang.fromLogym}
                   </p>
                   {logymApiKeys.map((key, i) => (
                     <div key={i} className="flex items-center gap-2">
@@ -329,7 +352,7 @@ const SettingsPage = ({
                       </div>
                       <button
                         onClick={() => { updateSetting('userApiKeys', [...userApiKeys, key]); showAlert?.('Kunci disalin ke Lomeal.'); }}
-                        className={`p-2.5 rounded-xl ${t.bgAccentSoft} ${t.textAccent} shrink-0`}
+                        className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl ${t.bgAccentSoft} ${t.textAccent} shrink-0`}
                         title={lang.copyToLomeal}
                       >
                         <Copy size={18} />
@@ -341,20 +364,20 @@ const SettingsPage = ({
 
               {logymUser && syncAllNutritionToLogym && (
                 <div className={`mt-3 pt-3 border-t ${t.border}`}>
-                  <p className={`text-[10px] font-black uppercase tracking-wider ${t.textMuted} mb-2 flex items-center gap-1.5`}>
-                    <RefreshCw size={10} /> Migrasi Data Historis (Satu Kali)
+                  <p className={`caption font-bold ${t.textMuted} mb-2 flex items-center gap-1.5`}>
+                    <RefreshCw size={14} /> Migrasi Data Historis (Satu Kali)
                   </p>
                   <button
                     onClick={handleSyncAll}
                     disabled={isSyncing}
-                    className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    className={`w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-colors ${
                       isSyncing ? 'opacity-50 cursor-not-allowed' : 'active:scale-95'
                     } ${t.bgAccentSoft} ${t.textAccent} border ${t.border}`}
                   >
-                    <RefreshCw size={14} className={isSyncing ? 'animate-spin' : ''} />
+                    <RefreshCw size={16} className={isSyncing ? 'animate-spin' : ''} />
                     {isSyncing ? 'Menyinkronkan...' : 'Push Riwayat Lama ke Logym'}
                   </button>
-                  <p className={`text-[10px] ${t.textMuted} mt-1.5 leading-tight`}>
+                  <p className={`caption ${t.textMuted} mt-1.5 leading-tight`}>
                     Hanya untuk data sebelum fitur sinkronisasi otomatis aktif. Setelah itu, semua perubahan di Lomeal langsung tersinkron ke Logym secara otomatis tanpa perlu tombol ini.
                   </p>
                 </div>
@@ -368,10 +391,9 @@ const SettingsPage = ({
                   <button
                     key={p.key}
                     onClick={() => updateSetting('aiCoachPersona', p.key)}
-                    className={`py-3 rounded-xl transition-all flex flex-col items-center gap-1 ${settings.aiCoachPersona === p.key ? `${t.bgAccent} shadow-sm` : t.btnBg}`}
+                    className={`min-h-[44px] py-3 rounded-xl transition-colors flex items-center justify-center ${settings.aiCoachPersona === p.key ? `${t.bgAccent} text-white shadow-sm` : `${t.btnBg} ${t.textMuted}`}`}
                   >
-                    <span className="text-2xl">{p.emoji}</span>
-                    <span className={`text-[10px] font-bold ${settings.aiCoachPersona === p.key ? 'text-white' : t.textMuted}`}>{p.label}</span>
+                    <span className="body-md font-bold">{p.label}</span>
                   </button>
                 ))}
               </div>
@@ -379,17 +401,18 @@ const SettingsPage = ({
 
             <Section title={lang.aiCoachMemory} icon={Brain} t={t}>
               {(!settings.aiCoachMemory || settings.aiCoachMemory.length === 0) ? (
-                <p className={`text-xs ${t.textMuted} leading-relaxed`}>{lang.aiCoachMemoryEmpty}</p>
+                <p className={`body-md ${t.textMuted} leading-relaxed`}>{lang.aiCoachMemoryEmpty}</p>
               ) : (
                 <div className="space-y-2">
                   {settings.aiCoachMemory.map((m, i) => (
                     <div key={i} className={`flex items-start gap-2 p-2.5 rounded-xl ${t.inputBg} border ${t.border}`}>
-                      <p className={`flex-1 text-xs ${t.textMain} leading-relaxed`}>{m}</p>
+                      <p className={`flex-1 body-md ${t.textMain} leading-relaxed`}>{m}</p>
                       <button
                         onClick={() => updateSetting('aiCoachMemory', settings.aiCoachMemory.filter((_, idx) => idx !== i))}
-                        className="p-1 rounded-full text-rose-400 shrink-0"
+                        aria-label="Hapus"
+                        className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full text-rose-500 shrink-0"
                       >
-                        <X size={14} />
+                        <X size={16} />
                       </button>
                     </div>
                   ))}
@@ -429,7 +452,7 @@ const SettingsPage = ({
                 </button>
               </div>
               {!healthAvailable && (
-                <p className={`text-[10px] ${t.textMuted} leading-tight`}>Aktif di aplikasi Android (Capacitor) — belum tersedia di browser web.</p>
+                <p className={`caption ${t.textMuted} leading-tight`}>Aktif di aplikasi Android (Capacitor) — belum tersedia di browser web.</p>
               )}
               {healthConnected && (
                 <button
@@ -446,12 +469,12 @@ const SettingsPage = ({
             </Section>
 
             {/* BACKUP & RESTORE */}
-            <Section title={lang.backupSection} icon={Download} t={t}>
+            <Section title={lang.backupSection} icon={Share2} t={t}>
               <div className="flex space-x-3">
-                <button onClick={exportData} className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} border ${t.border} active:scale-95 transition-all`}>
-                  <Download size={16} /> <span>{lang.export}</span>
+                <button onClick={exportData} className={`flex-1 min-h-[44px] flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} border ${t.border} active:scale-95 transition-transform`}>
+                  <Share2 size={16} /> <span>{lang.export}</span>
                 </button>
-                <label className={`flex-1 flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} cursor-pointer border ${t.border} active:scale-95 transition-all`}>
+                <label className={`flex-1 min-h-[44px] flex items-center justify-center space-x-2 py-3 rounded-xl font-bold ${t.btnBg} ${t.textMain} cursor-pointer border ${t.border} active:scale-95 transition-transform`}>
                   <Upload size={16} /> <span>{lang.import}</span>
                   <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
                 </label>
@@ -466,29 +489,29 @@ const SettingsPage = ({
                     Lomeal v{currentVer}
                   </span>
                   {otaAvailable && (
-                    <span className="text-[10px] font-bold text-rose-500">
-                      Versi {otaState.version} Tersedia!
+                    <span className="caption font-bold text-rose-500">
+                      Versi {otaState.version} tersedia
                     </span>
                   )}
                 </div>
                 {otaAvailable && downloadProgress === null ? (
                   <button
                     onClick={onUpdateApp}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.bgAccent} text-white shadow-sm active:scale-95`}
+                    className={`min-h-[42px] px-4 py-1.5 rounded-full text-sm font-bold transition-colors ${t.bgAccent} text-white shadow-sm active:scale-95`}
                   >
                     Update
                   </button>
                 ) : downloadProgress !== null && downloadProgress !== undefined ? (
                   <button
                     disabled
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.btnBg} ${t.textMuted}`}
+                    className={`min-h-[42px] px-4 py-1.5 rounded-full text-sm font-bold transition-colors ${t.btnBg} ${t.textMuted}`}
                   >
                     Mengunduh {downloadProgress}%
                   </button>
                 ) : (
                   <button
                     disabled
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${t.btnBg} ${t.textMuted} opacity-70`}
+                    className={`min-h-[42px] px-4 py-1.5 rounded-full text-sm font-bold transition-colors ${t.btnBg} ${t.textMuted} opacity-70`}
                   >
                     Terbaru
                   </button>
@@ -498,13 +521,13 @@ const SettingsPage = ({
               {downloadProgress !== null && downloadProgress !== undefined && (
                 <div className="w-full bg-black/10 dark:bg-white/10 rounded-full h-1.5 mt-3 overflow-hidden">
                   <div
-                    className={`${t.bgAccent} h-1.5 rounded-full transition-all duration-200 ease-out`}
+                    className={`${t.bgAccent} h-1.5 rounded-full transition-[width] duration-200 ease-out`}
                     style={{ width: `${downloadProgress}%` }}
                   />
                 </div>
               )}
 
-              <p className={`text-[10px] ${t.textMuted} leading-tight mt-2`}>
+              <p className={`caption ${t.textMuted} leading-tight mt-2`}>
                 {otaAvailable
                   ? "Ada pembaruan baru yang bisa langsung kamu unduh."
                   : "Kamu sudah menggunakan versi terbaru Lomeal."}
@@ -513,8 +536,8 @@ const SettingsPage = ({
 
             {/* ZONA BERBAHAYA */}
             <div className="p-4 rounded-2xl border border-rose-500/30 bg-rose-500/5 space-y-3 mt-8">
-              <p className="body-md text-rose-500 font-bold uppercase tracking-wider mb-2">{lang.dangerZone}</p>
-              <p className={`text-[10px] ${t.textMuted} leading-tight`}>{lang.dangerZoneDesc}</p>
+              <p className="h3 text-rose-500 font-bold mb-2">{lang.dangerZone}</p>
+              <p className={`caption ${t.textMuted} leading-tight`}>{lang.dangerZoneDesc}</p>
               <button
                 onClick={async () => {
                   if (await showConfirm(lang.dangerZoneDesc, { title: lang.deleteAccount, confirmText: lang.deleteAccount, danger: true })) {
@@ -523,7 +546,7 @@ const SettingsPage = ({
                     }
                   }
                 }}
-                className="w-full py-3 rounded-xl font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20 text-sm active:scale-95 transition-all mt-2"
+                className="w-full min-h-[44px] py-3 rounded-xl font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20 text-sm active:scale-95 transition-colors mt-2"
               >
                 {lang.deleteAccount}
               </button>
@@ -531,14 +554,95 @@ const SettingsPage = ({
           </div>
         )}
 
-        <button onClick={onLogout} className={`w-full py-3 rounded-2xl bg-rose-500 text-white font-bold mt-4`}>
+        <button onClick={onLogout} className={`w-full min-h-[48px] py-3 rounded-2xl bg-rose-500 text-white font-bold mt-4`}>
           {lang.logout}
         </button>
 
         <div className="py-6 text-center">
-          <p className={`text-[10px] font-bold ${t.textMuted} uppercase tracking-widest`}>LOMEAL App v{currentVer}</p>
+          <p className={`caption font-bold ${t.textMuted}`}>Lomeal App v{currentVer}</p>
         </div>
       </div>
+
+      {showLanguagePicker && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[1200] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 overscroll-none no-swipe"
+          onClick={() => setShowLanguagePicker(false)}
+        >
+          <div
+            className={`w-full sm:max-w-md h-[82vh] ${t.bgApp} border ${t.border} rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-contain touch-pan-y`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 pt-5 pb-3 border-b ${t.border} flex items-center justify-between gap-3 shrink-0`}>
+              <h3 className={`h2 ${t.textMain}`}>
+                {lang?.chooseLanguage || 'Pilih Bahasa'}
+              </h3>
+              <button
+                type="button"
+                data-close-modal="true"
+                onClick={() => setShowLanguagePicker(false)}
+                aria-label={lang?.close || 'Tutup'}
+                className={`min-w-[42px] min-h-[42px] rounded-full ${t.btnBg} ${t.textMain} flex items-center justify-center hover:opacity-80 transition-opacity`}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className={`px-5 py-3 border-b ${t.border} shrink-0`}>
+              <div className={`flex items-center gap-2.5 px-3.5 rounded-2xl ${t.inputBg} border ${t.border} focus-within:border-green-500 transition-colors`}>
+                <Search size={18} className={`${t.textMuted} shrink-0`} />
+                <input
+                  type="text"
+                  value={langSearchQuery}
+                  onChange={(e) => setLangSearchQuery(e.target.value)}
+                  placeholder={lang?.searchLanguage || 'Cari bahasa...'}
+                  className={`w-full py-3 bg-transparent outline-none text-sm font-medium ${t.textMain}`}
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-black/5 dark:divide-white/5 overscroll-contain touch-pan-y hide-scrollbar">
+              {filteredLanguages.map((item) => {
+                const isSelected = item.code === normalizedLangCode;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => {
+                      updateSetting('language', item.code);
+                      setShowLanguagePicker(false);
+                    }}
+                    className={`w-full min-h-[48px] px-5 py-3 flex items-center justify-between gap-3 text-left transition-colors ${
+                      isSelected
+                        ? t.bgAccentSoft
+                        : 'hover:bg-black/5 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <LanguageFlag locale={item.locale} className="w-6 h-4" />
+                      <div className="min-w-0">
+                        <p className={`text-sm font-bold ${isSelected ? t.textAccent : t.textMain} truncate`}>
+                          {item.nativeName}
+                        </p>
+                        {item.name !== item.nativeName && (
+                          <p className={`caption ${t.textMuted} truncate`}>{item.name}</p>
+                        )}
+                      </div>
+                    </div>
+                    {isSelected && <Check size={18} className={`${t.textAccent} shrink-0`} />}
+                  </button>
+                );
+              })}
+              {filteredLanguages.length === 0 && (
+                <div className={`py-10 text-center text-sm ${t.textMuted}`}>
+                  {lang?.languageNotFound || 'Bahasa tidak ditemukan.'}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

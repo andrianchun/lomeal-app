@@ -10,7 +10,7 @@ import {
   followUser, unfollowUser,
   blockUser, unblockUser, getFollowingIds
 } from '../utils/followApi';
-import { collection, query, where, getDocs, documentId } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, documentId } from 'firebase/firestore';
 import { db } from '../firebase';
 import useBackClose from '../hooks/useBackClose';
 
@@ -31,7 +31,7 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose 
       try {
         const [myFollowing, myBlockedSnap] = await Promise.all([
           getFollowingIds(currentUser.uid),
-          getDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', currentUser.uid))),
+          getDocs(query(collection(db, 'logym_blocks'), where('blockerId', '==', currentUser.uid), limit(200))),
         ]);
         const myBlocked = myBlockedSnap.docs.map((d) => d.data().blockedId);
 
@@ -184,8 +184,8 @@ export default function FollowListModal({ currentUser, type, isDark, t, onClose 
               {list.some((u) => blockedSet.has(u.uid)) && (
                 <>
                   <div className={`px-4 py-2 flex items-center gap-2 border-t ${t?.border || 'border-white/10'} mt-1`}>
-                    <Shield size={12} className="text-amber-500" />
-                    <span className={`text-[10px] font-black uppercase tracking-wider ${t?.textMuted || 'text-white/30'}`}>Diblokir</span>
+                    <Shield size={14} className="text-amber-500" />
+                    <span className={`caption font-bold ${t?.textMuted || 'text-white/40'}`}>Diblokir</span>
                   </div>
                   {list.filter((u) => blockedSet.has(u.uid)).map((u) => renderRow(u))}
                 </>

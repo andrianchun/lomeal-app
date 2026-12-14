@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { onAuthStateChanged, signOut, deleteUser } from 'firebase/auth';
-import { auth } from './firebase';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
 import { buildTheme } from './theme';
+import { buildHexaPrefsPatch, resolveLangForApp, resolveThemeForApp, shouldApplyRemotePref } from './utils/hexaPrefs';
 import { getLocalYMD, getMonthKey, computeAge, MEAL_SESSIONS, DEFAULT_SESSION_TIMES, macroText } from './data/constants';
 import {
   subscribeLomealProfile, saveLomealProfile,
@@ -63,6 +65,11 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const settings = profile?.settings || {};
   const theme = settings.theme || 'dark';
   const language = settings.language || 'ID';
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const langRef = useRef(language);
+  langRef.current = language;
+  const hexaPrefsAppliedRef = useRef({ themeAt: 0, langAt: 0 });
   const t = buildTheme(theme);
   const lang = useI18n(language);
   useDomPhraseTranslator(language, lang.phrases, lang.templates);
@@ -357,7 +364,47 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     });
     return saveLomealProfile(user.uid, { ...patch, targets });
   }, [user, profile, logymUser]);
-  const updateSetting = useCallback((key, value) => saveProfilePatch({ settings: { [key]: value } }), [saveProfilePatch]);
+  const updateSetting = useCallback((key, value) => {
+    const res = saveProfilePatch({ settings: { [key]: value } });
+    if (user?.uid && (key === 'theme' || key === 'language')) {
+      const now = Date.now();
+      const patch = buildHexaPrefsPatch(key === 'theme' ? { theme: value, now } : { lang: value, now });
+      if (patch) {
+        if (key === 'theme') hexaPrefsAppliedRef.current.themeAt = now;
+        else hexaPrefsAppliedRef.current.langAt = now;
+        setDoc(doc(db, 'hexa_profiles', user.uid), { uid: user.uid, ...patch }, { merge: true }).catch(() => {});
+      }
+    }
+    return res;
+  }, [saveProfilePatch, user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    return onSnapshot(doc(db, 'hexa_profiles', user.uid), (snap) => {
+      if (!snap.exists()) return;
+      const prefs = snap.data()?.prefs;
+      if (!prefs) return;
+      const nextSettings = {};
+      if (shouldApplyRemotePref(prefs.themeUpdatedAt, hexaPrefsAppliedRef.current.themeAt)) {
+        const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches !== false;
+        const nextTheme = resolveThemeForApp(prefs.theme, { supportsSystem: false, prefersDark });
+        if (nextTheme) {
+          hexaPrefsAppliedRef.current.themeAt = prefs.themeUpdatedAt;
+          if (nextTheme !== themeRef.current) nextSettings.theme = nextTheme;
+        }
+      }
+      if (shouldApplyRemotePref(prefs.langUpdatedAt, hexaPrefsAppliedRef.current.langAt)) {
+        const nextLang = resolveLangForApp(prefs.lang, ['ID', 'EN']);
+        if (nextLang) {
+          hexaPrefsAppliedRef.current.langAt = prefs.langUpdatedAt;
+          if (nextLang !== langRef.current) nextSettings.language = nextLang;
+        }
+      }
+      if (Object.keys(nextSettings).length > 0) {
+        saveProfilePatch({ settings: nextSettings });
+      }
+    }, () => {});
+  }, [user?.uid, saveProfilePatch]);
 
   // Dipasang sekali; makeEntry memanggilnya dari SEMUA jalur pencatatan (picker, parser teks,
   // foto, resep, inbox) supaya hitungan "Terfavorit"/"Terpopuler" tidak bocor lagi.
@@ -1095,15 +1142,28 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     }
   }, [settings.reminderEnabled, settings.defaultSessionTimes, daysMap, navigate]);
 
-  // --- Backup & Restore ---
-  const exportData = () => {
+  // --- Backup & Restore (Anti-IDM: Web Share API / Clipboard JSON) ---
+  const exportData = async () => {
     const payload = { exportedAt: new Date().toISOString(), profile, daysMap, recipes, customFoods, mealPreps };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `lomeal-backup-${todayYmd}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const jsonStr = JSON.stringify(payload, null, 2);
+    try {
+      if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+        const file = new File([jsonStr], `lomeal-backup-${todayYmd}.json`, { type: 'application/json' });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Backup LoMeal' });
+          showToast('Backup siap dibagikan');
+          return;
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(jsonStr);
+      showToast('Backup JSON disalin ke clipboard');
+    } catch {
+      await showAlert('Gagal menyalin backup ke clipboard. Pastikan izin clipboard aktif.');
+    }
   };
   const handleImportFile = async (e) => {
     const file = e.target.files?.[0];

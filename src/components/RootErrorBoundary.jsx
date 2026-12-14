@@ -174,10 +174,10 @@ export default class RootErrorBoundary extends React.Component {
               <span className="font-bold text-sm tracking-tight text-white">Lomeal</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="px-2.5 py-0.5 rounded-full text-sm font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 Pusat Pemulihan
               </span>
-              <span className="text-[11px] font-mono text-zinc-500">v{version}</span>
+              <span className="text-sm font-mono text-zinc-500">v{version}</span>
             </div>
           </div>
 
@@ -271,15 +271,15 @@ export default class RootErrorBoundary extends React.Component {
             </button>
 
             {this.state.showDetails && (
-              <div className="mt-2.5 p-3.5 rounded-xl bg-black/60 border border-zinc-800 text-[11px] font-mono text-zinc-400 whitespace-pre-wrap max-h-48 overflow-y-auto select-text leading-relaxed">
+              <div className="mt-2.5 p-3.5 rounded-xl bg-black/60 border border-zinc-800 text-sm font-mono text-zinc-400 whitespace-pre-wrap max-h-48 overflow-y-auto select-text leading-relaxed">
                 <div className="text-rose-400 font-semibold mb-1">
                   {this.state.error?.name || 'Error'}: {this.state.error?.message || String(this.state.error)}
                 </div>
                 {this.state.error?.stack && (
-                  <div className="text-zinc-500 text-[10px] mb-2">{this.state.error.stack}</div>
+                  <div className="text-zinc-500 text-sm mb-2">{this.state.error.stack}</div>
                 )}
                 {this.state.errorInfo?.componentStack && (
-                  <div className="text-zinc-600 text-[10px] border-t border-zinc-800/80 pt-1.5">
+                  <div className="text-zinc-600 text-sm border-t border-zinc-800/80 pt-1.5">
                     {this.state.errorInfo.componentStack}
                   </div>
                 )}

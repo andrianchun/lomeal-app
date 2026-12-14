@@ -165,7 +165,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
     return (
       <div className={`rounded-3xl border ${t.border} ${t.bgCard} p-5`}>
         <div className="flex items-center gap-2 mb-3">
-          <FlaskConical size={18} className="text-purple-500" />
+          <FlaskConical size={18} className={t.textAccent} />
           <h2 className={`h2 ${t.textMain}`}>Hasil Laboratorium</h2>
         </div>
         <div className={`flex gap-2 p-3 rounded-2xl ${t.bgSunken} mb-4`}>
@@ -184,7 +184,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
     <div className={`rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
       <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between p-5">
         <div className="flex items-center gap-2">
-          <FlaskConical size={18} className="text-purple-500" />
+          <FlaskConical size={18} className={t.textAccent} />
           <h2 className={`h2 ${t.textMain}`}>Hasil Laboratorium</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -210,7 +210,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                 <button onClick={() => setExpandedMarker(isOpen ? null : m.key)} className="w-full flex items-baseline justify-between py-1.5">
                   <span className="flex items-center gap-1.5">
                     <span className={`body-md ${t.textMain}`}>{m.label}</span>
-                    {m.isCustom && <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 text-[9px] font-bold uppercase">Kustom</span>}
+                    {m.isCustom && <span className={`px-1.5 py-0.5 rounded ${t.bgAccentSoft} ${t.textAccent} caption font-semibold`}>Kustom</span>}
                   </span>
                   <span className="flex items-baseline gap-2">
                     <span className={`body-md font-bold tabular-nums ${STATUS_COLOR[st] || t.textMain}`}>
@@ -233,7 +233,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                           <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={theme === 'dark' ? '#666' : '#999'} />
                           <YAxis tick={{ fontSize: 10 }} stroke={theme === 'dark' ? '#666' : '#999'} domain={['auto', 'auto']} />
                           <Tooltip contentStyle={{ fontSize: 12, borderRadius: 12 }} />
-                          <Line type="monotone" dataKey="value" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} />
+                          <Line type="monotone" dataKey="value" stroke={theme === 'dark' ? '#4ade80' : '#16a34a'} strokeWidth={2} dot={{ r: 3 }} />
                         </LineChart>
                       </ResponsiveContainer>
                     ) : (
@@ -252,7 +252,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                   <button onClick={() => setEditing({ ...e, results: { ...e.results } })} className={`caption ${t.textMuted} text-left`}>
                     {e.testDate} · {Object.keys(e.results).length} nilai {e.labName ? `· ${e.labName}` : ''}
                   </button>
-                  <button onClick={() => remove(e.id)} className="p-1.5 text-red-400"><Trash2 size={13} /></button>
+                  <button onClick={() => remove(e.id)} aria-label="Hapus" className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center text-rose-500 rounded-full hover:bg-rose-500/10 transition-colors"><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>
@@ -272,24 +272,24 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
       )}
 
       {editing && createPortal(
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe" onClick={() => setEditing(null)}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe overscroll-none" onClick={() => setEditing(null)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`relative w-full sm:max-w-lg rounded-[2rem] border ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} ${theme === 'dark' ? 'bg-[#0a1510]' : 'bg-white'} backdrop-blur-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl anim-rise`}
+            className={`relative w-full sm:max-w-lg rounded-[2rem] border ${t.border} ${t.bgCardSolid} backdrop-blur-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl anim-rise`}
           >
             {/* Modal Header */}
-            <div className={`flex items-center justify-between px-5 py-4 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shrink-0`}>
+            <div className={`flex items-center justify-between px-5 py-4 border-b ${t.border} shrink-0`}>
               <div className="flex items-center gap-2">
-                <FlaskConical size={20} className="text-purple-500" />
+                <FlaskConical size={20} className={t.textAccent} />
                 <h2 className={`h2 ${t.textMain}`}>Hasil Lab</h2>
               </div>
-              <button onClick={() => setEditing(null)} className={`p-1.5 rounded-full ${t.btnBg} ${t.textMuted}`}>
-                <X size={16} />
+              <button onClick={() => setEditing(null)} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg} ${t.textMuted}`}>
+                <X size={20} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="overflow-y-auto px-5 py-4 space-y-4 flex-1 hide-scrollbar">
+            <div className="overflow-y-auto overscroll-contain touch-pan-y px-5 py-4 space-y-4 flex-1 hide-scrollbar">
               {editing.fromOcr && (
                 <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs">
                   <ShieldAlert size={16} className="shrink-0 mt-0.5" />
@@ -330,7 +330,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                       >
                         <div className="flex-1 min-w-0 pr-2">
                           <p className={`text-sm font-bold ${t.textMain} truncate`}>{m.label}</p>
-                          <p className={`text-[10px] ${t.textMuted}`}>Rujukan: {referenceText(m)}</p>
+                          <p className={`caption ${t.textMuted}`}>Rujukan: {referenceText(m)}</p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <input
@@ -341,9 +341,9 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                             placeholder="—"
                             value={editing.results[m.key] ?? ''}
                             onChange={(e) => setEditing({ ...editing, results: { ...editing.results, [m.key]: e.target.value } })}
-                            className={`w-24 px-2.5 py-1.5 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-bold text-right tabular-nums outline-none focus:ring-1 focus:ring-purple-500`}
+                            className={`w-24 px-2.5 py-1.5 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-bold text-right tabular-nums outline-none focus:ring-1 focus:ring-emerald-500`}
                           />
-                          <span className={`text-xs font-semibold ${t.textMuted} w-14 truncate text-left pl-1`}>{m.unit}</span>
+                          <span className={`caption font-semibold ${t.textMuted} w-14 truncate text-left pl-1`}>{m.unit}</span>
                         </div>
                       </div>
                     ))}
@@ -352,48 +352,48 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
               ))}
 
               {/* Panel Penanda Kustom */}
-              <div className={`rounded-2xl border ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} ${t.bgSunken} p-3.5 space-y-2.5`}>
+              <div className={`rounded-2xl border ${t.border} ${t.bgSunken} p-3.5 space-y-2.5`}>
                 <div className="flex items-center justify-between">
-                  <p className={`caption font-black ${t.textMuted} uppercase tracking-wider`}>Penanda Kustom / Tambahan</p>
+                  <p className={`h3 ${t.textMuted}`}>Penanda Kustom / Tambahan</p>
                   <button
                     type="button"
                     onClick={() => setShowAddCustom(!showAddCustom)}
-                    className={`px-2.5 py-1 rounded-xl text-xs font-bold ${t.bgAccent} flex items-center gap-1 active:scale-95 transition-all`}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-xl caption font-bold ${t.bgAccent} flex items-center gap-1 active:scale-95 transition-transform`}
                   >
-                    <Plus size={13} /> Tambah Kustom
+                    <Plus size={16} /> Tambah Kustom
                   </button>
                 </div>
 
                 {/* Form Tambah Penanda Kustom Baru */}
                 {showAddCustom && (
-                  <div className={`p-3.5 rounded-xl border border-purple-500/30 ${theme === 'dark' ? 'bg-purple-950/20' : 'bg-purple-50'} space-y-3 anim-rise`}>
-                    <p className="text-xs font-bold text-purple-400">Buat Penanda Lab Kustom</p>
+                  <div className={`p-3.5 rounded-xl border ${t.borderAccentSoft} ${t.bgAccentSoft} space-y-3 anim-rise`}>
+                    <p className={`caption font-bold ${t.textAccent}`}>Buat Penanda Lab Kustom</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className={`text-[10px] font-bold ${t.textMuted} block mb-1`}>Nama Parameter *</label>
+                        <label className={`caption font-bold ${t.textMuted} block mb-1`}>Nama Parameter *</label>
                         <input
                           type="text"
                           placeholder="Contoh: SGPT, Kreatinin, Hb..."
                           value={newCustom.label}
                           onChange={(e) => setNewCustom({ ...newCustom, label: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-xs font-semibold outline-none`}
+                          className={`w-full px-3 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-semibold outline-none`}
                         />
                       </div>
                       <div>
-                        <label className={`text-[10px] font-bold ${t.textMuted} block mb-1`}>Satuan *</label>
+                        <label className={`caption font-bold ${t.textMuted} block mb-1`}>Satuan *</label>
                         <input
                           type="text"
                           placeholder="Contoh: U/L, mg/dL, g/dL..."
                           value={newCustom.unit}
                           onChange={(e) => setNewCustom({ ...newCustom, unit: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-xs font-semibold outline-none`}
+                          className={`w-full px-3 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-semibold outline-none`}
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className={`text-[10px] font-bold ${t.textMuted} block mb-1`}>Min (Rujukan)</label>
+                        <label className={`caption font-bold ${t.textMuted} block mb-1`}>Min (Rujukan)</label>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -401,11 +401,11 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                           placeholder="Batas Bawah"
                           value={newCustom.low}
                           onChange={(e) => setNewCustom({ ...newCustom, low: e.target.value })}
-                          className={`w-full px-2.5 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-xs text-center font-bold outline-none`}
+                          className={`w-full px-2.5 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm text-center font-bold outline-none`}
                         />
                       </div>
                       <div>
-                        <label className={`text-[10px] font-bold ${t.textMuted} block mb-1`}>Max (Rujukan)</label>
+                        <label className={`caption font-bold ${t.textMuted} block mb-1`}>Max (Rujukan)</label>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -413,11 +413,11 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                           placeholder="Batas Atas"
                           value={newCustom.high}
                           onChange={(e) => setNewCustom({ ...newCustom, high: e.target.value })}
-                          className={`w-full px-2.5 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-xs text-center font-bold outline-none`}
+                          className={`w-full px-2.5 py-2 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm text-center font-bold outline-none`}
                         />
                       </div>
                       <div>
-                        <label className={`text-[10px] font-bold text-purple-400 block mb-1`}>Nilai Saat Ini</label>
+                        <label className={`caption font-bold ${t.textAccent} block mb-1`}>Nilai Saat Ini</label>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -425,7 +425,7 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                           placeholder="Hasil Lab"
                           value={newCustom.val}
                           onChange={(e) => setNewCustom({ ...newCustom, val: e.target.value })}
-                          className={`w-full px-2.5 py-2 rounded-lg border border-purple-500/40 ${t.inputBg} ${t.textMain} text-xs text-center font-bold outline-none`}
+                          className={`w-full px-2.5 py-2 rounded-lg border ${t.borderAccentSoft} ${t.inputBg} ${t.textMain} text-sm text-center font-bold outline-none`}
                         />
                       </div>
                     </div>
@@ -434,14 +434,14 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                       <button
                         type="button"
                         onClick={() => setShowAddCustom(false)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${t.btnBg} ${t.textMuted}`}
+                        className={`min-h-[42px] px-4 py-2 rounded-xl text-sm font-semibold ${t.btnBg} ${t.textMuted}`}
                       >
                         Batal
                       </button>
                       <button
                         type="button"
                         onClick={handleAddCustomMarker}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold ${t.bgAccent}`}
+                        className={`min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold ${t.bgAccent}`}
                       >
                         Simpan Penanda
                       </button>
@@ -459,9 +459,9 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                       <div className="flex-1 min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
                           <p className={`text-sm font-bold ${t.textMain} truncate`}>{m.label}</p>
-                          <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 text-[9px] font-bold uppercase">Kustom</span>
+                          <span className={`px-1.5 py-0.5 rounded ${t.bgAccentSoft} ${t.textAccent} caption font-semibold`}>Kustom</span>
                         </div>
-                        <p className={`text-[10px] ${t.textMuted}`}>Rujukan: {getReferenceText(m)}</p>
+                        <p className={`caption ${t.textMuted}`}>Rujukan: {getReferenceText(m)}</p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <input
@@ -472,16 +472,16 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
                           placeholder="—"
                           value={editing.results[m.key] ?? ''}
                           onChange={(e) => setEditing({ ...editing, results: { ...editing.results, [m.key]: e.target.value } })}
-                          className={`w-24 px-2.5 py-1.5 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-bold text-right tabular-nums outline-none focus:ring-1 focus:ring-purple-500`}
+                          className={`w-24 px-2.5 py-1.5 rounded-lg border ${t.border} ${t.inputBg} ${t.textMain} text-sm font-bold text-right tabular-nums outline-none focus:ring-1 focus:ring-emerald-500`}
                         />
-                        <span className={`text-xs font-semibold ${t.textMuted} w-14 truncate text-left pl-1`}>{m.unit}</span>
+                        <span className={`caption font-semibold ${t.textMuted} w-14 truncate text-left pl-1`}>{m.unit}</span>
                         <button
                           type="button"
                           onClick={() => handleDeleteCustomMarker(m.key)}
-                          className="p-1 rounded text-red-400/60 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                          className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full text-rose-500/70 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                           title="Hapus Penanda"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     </div>

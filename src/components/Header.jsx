@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, User, WifiOff, Leaf, Bell } from 'lucide-react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, limit } from 'firebase/firestore';
 import { db } from '../firebase';
 
 /**
@@ -14,7 +14,7 @@ const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSett
 
   useEffect(() => {
     if (!logymUser) { setUnreadCount(0); return undefined; }
-    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', logymUser.uid), where('read', '==', false));
+    const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', logymUser.uid), where('read', '==', false), limit(100));
     return onSnapshot(q, (snap) => setUnreadCount(snap.docs.length));
   }, [logymUser]);
 

@@ -6,7 +6,7 @@
 // Prefix `lomeal_` biar gak tabrakan sama collection Darka/Domus/Logym di project bareng ini.
 // ============================================================
 import { db } from '../firebase';
-import { doc, setDoc, updateDoc, onSnapshot, getDoc, collection, getDocs, writeBatch, deleteField, increment, query, where } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, onSnapshot, getDoc, collection, getDocs, writeBatch, deleteField, increment, query, where, limit } from 'firebase/firestore';
 import { getMonthKey } from '../data/constants';
 import { uploadImageToFirebase } from './storageLogym';
 
@@ -192,7 +192,8 @@ export const subscribeInbox = (uid, cb) => {
     collection(db, 'darka_shared_items'),
     where('uid', '==', uid),
     where('destinationApp', '==', 'lomeal'),
-    where('status', '==', 'pending')
+    where('status', '==', 'pending'),
+    limit(100)
   );
   return onSnapshot(q, (snap) => {
     const items = snap.docs.map(doc => {
@@ -236,7 +237,7 @@ export const updateInboxNutrition = (id, nutrition, parseFailed = false) => {
 // Dipanggil dari SettingsPage "Zona Berbahaya" sebelum deleteUser(auth.currentUser).
 // Cuma menyentuh /users/{uid}/food_logs/* milik Lomeal — tidak pernah menyentuh Logym.
 export const deleteAllUserData = async (uid) => {
-  const snap = await getDocs(collection(db, 'lomeal_users', uid, 'food_logs'));
+  const snap = await getDocs(query(collection(db, 'lomeal_users', uid, 'food_logs'), limit(200)));
   const batch = writeBatch(db);
   snap.docs.forEach((d) => batch.delete(d.ref));
   await batch.commit();

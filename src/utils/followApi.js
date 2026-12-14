@@ -3,7 +3,7 @@
 import { db } from '../firebase';
 import {
   collection, getDocs, query, doc, setDoc, updateDoc, deleteDoc,
-  where, increment, getDoc, serverTimestamp
+  where, limit, increment, getDoc, serverTimestamp
 } from 'firebase/firestore';
 import { sendNotification } from './communityApi';
 
@@ -44,7 +44,7 @@ export const isFollowing = async (followerId, followingId) => {
 
 export const getFollowingIds = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId));
+    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map(d => d.data().followingId);
   } catch {
@@ -54,7 +54,7 @@ export const getFollowingIds = async (userId) => {
 
 export const getFollowerCount = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_follows'), where('followingId', '==', userId));
+    const q = query(collection(db, 'logym_follows'), where('followingId', '==', userId), limit(500));
     const snap = await getDocs(q);
     return snap.size;
   } catch { return 0; }
@@ -62,7 +62,7 @@ export const getFollowerCount = async (userId) => {
 
 export const getFollowingCount = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId));
+    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId), limit(500));
     const snap = await getDocs(q);
     return snap.size;
   } catch { return 0; }
@@ -71,7 +71,7 @@ export const getFollowingCount = async (userId) => {
 // ─── Follower/Following Lists ─────────────────────────────────────────────────
 export const getFollowerList = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_follows'), where('followingId', '==', userId));
+    const q = query(collection(db, 'logym_follows'), where('followingId', '==', userId), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ uid: d.data().followerId, ...d.data() }));
   } catch { return []; }
@@ -79,7 +79,7 @@ export const getFollowerList = async (userId) => {
 
 export const getFollowingList = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId));
+    const q = query(collection(db, 'logym_follows'), where('followerId', '==', userId), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ uid: d.data().followingId, ...d.data() }));
   } catch { return []; }
@@ -111,7 +111,7 @@ export const isBlocked = async (blockerId, blockedId) => {
 
 export const getBlockedList = async (userId) => {
   try {
-    const q = query(collection(db, 'logym_blocks'), where('blockerId', '==', userId));
+    const q = query(collection(db, 'logym_blocks'), where('blockerId', '==', userId), limit(200));
     const snap = await getDocs(q);
     return snap.docs.map(d => d.data().blockedId);
   } catch { return []; }

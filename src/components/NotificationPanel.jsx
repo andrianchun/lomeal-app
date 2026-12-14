@@ -95,7 +95,7 @@ export default function NotificationPanel({ user, isDark, t, onClose, onNotifCli
                     <p className={`text-xs font-bold leading-snug ${t?.textMain || 'text-slate-200'}`}>
                       <span className="font-black">{notif.fromUserName || 'Seseorang'}</span>{' '}{cfg.label}
                     </p>
-                    <p className={`text-[10px] font-medium mt-0.5 ${accent}`}>{formatTime(notif.createdAt)}</p>
+                    <p className={`caption font-medium mt-0.5 ${accent}`}>{formatTime(notif.createdAt)}</p>
                   </div>
                   {!notif.read && <div className="w-2 h-2 rounded-full bg-green-500 shrink-0" />}
                 </div>

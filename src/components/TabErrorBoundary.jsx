@@ -116,19 +116,19 @@ export default class TabErrorBoundary extends React.Component {
           <div className="w-full border-t border-zinc-800/80 pt-3 mt-1">
             <button
               onClick={() => this.setState(prev => ({ showDetails: !prev.showDetails }))}
-              className="w-full flex items-center justify-between text-[11px] text-zinc-500 hover:text-zinc-400 transition-colors py-0.5 cursor-pointer select-none"
+              className="w-full flex items-center justify-between text-sm text-zinc-500 hover:text-zinc-400 transition-colors py-0.5 cursor-pointer select-none"
             >
               <span>Rincian Teknis</span>
-              {this.state.showDetails ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+              {this.state.showDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
 
             {this.state.showDetails && (
-              <div className="mt-2 p-3 rounded-xl bg-black/60 border border-zinc-800 text-[10px] font-mono text-zinc-400 text-left whitespace-pre-wrap max-h-36 overflow-y-auto select-text leading-relaxed">
+              <div className="mt-2 p-3 rounded-xl bg-black/60 border border-zinc-800 text-sm font-mono text-zinc-400 text-left whitespace-pre-wrap max-h-36 overflow-y-auto select-text leading-relaxed">
                 <div className="text-rose-400 font-semibold mb-1">
                   {this.state.error?.name || 'Error'}: {this.state.error?.message || String(this.state.error)}
                 </div>
                 {this.state.error?.stack && (
-                  <div className="text-zinc-500 text-[9px]">{this.state.error.stack}</div>
+                  <div className="text-zinc-500 text-sm">{this.state.error.stack}</div>
                 )}
               </div>
             )}

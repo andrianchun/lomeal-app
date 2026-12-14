@@ -179,7 +179,7 @@ const RecipeBuilder = ({ t, theme, user, editing, setEditing, customFoods, domus
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`body-md truncate ${t.textMain}`}>{f.name}</span>
                     {domusStock && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
+                      <span className="px-2 py-0.5 rounded-md caption font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
                         Domus: {domusStock}
                       </span>
                     )}

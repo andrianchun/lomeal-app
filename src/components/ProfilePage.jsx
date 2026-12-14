@@ -205,16 +205,16 @@ const ProfilePage = ({ t, theme, logymUser, profile, daysMap, saveProfilePatch, 
       {/* Stats */}
       <div className="flex items-center justify-around">
         <div className="text-center">
-          <p className={`font-black text-lg ${t.textMain}`}>{postCount}</p>
-          <p className={`text-[10px] uppercase font-bold ${t.textMuted}`}>Post</p>
+          <p className={`font-bold text-lg ${t.textMain}`}>{postCount}</p>
+          <p className={`caption font-semibold ${t.textMuted}`}>Post</p>
         </div>
         <button onClick={() => setFollowListType('followers')} className="text-center">
-          <p className={`font-black text-lg ${t.textMain}`}>{followerCount}</p>
-          <p className={`text-[10px] uppercase font-bold ${t.textMuted}`}>Followers</p>
+          <p className={`font-bold text-lg ${t.textMain}`}>{followerCount}</p>
+          <p className={`caption font-semibold ${t.textMuted}`}>Followers</p>
         </button>
         <button onClick={() => setFollowListType('following')} className="text-center">
-          <p className={`font-black text-lg ${t.textMain}`}>{followingCount}</p>
-          <p className={`text-[10px] uppercase font-bold ${t.textMuted}`}>Following</p>
+          <p className={`font-bold text-lg ${t.textMain}`}>{followingCount}</p>
+          <p className={`caption font-semibold ${t.textMuted}`}>Following</p>
         </button>
       </div>
 
@@ -228,7 +228,7 @@ const ProfilePage = ({ t, theme, logymUser, profile, daysMap, saveProfilePatch, 
             return (
               <div key={a.id} title={a.description} className={`flex flex-col items-center gap-1 p-2 rounded-2xl border ${unlocked ? a.borderColor : t.border} ${unlocked ? a.bg : t.bgSunken} ${!unlocked && 'opacity-35'}`}>
                 <Icon size={18} className={unlocked ? a.color : t.textMuted} />
-                <p className={`text-[8px] font-bold text-center leading-tight ${t.textMuted}`}>{a.title}</p>
+                <p className={`caption font-semibold text-center leading-tight line-clamp-2 ${t.textMuted}`}>{a.title}</p>
               </div>
             );
           })}
@@ -267,7 +267,7 @@ const ProfilePage = ({ t, theme, logymUser, profile, daysMap, saveProfilePatch, 
             placeholder="Misal: Kacang, Seafood, Laktosa..."
             className={`w-full px-3 py-2.5 rounded-xl border-2 font-bold text-sm border-transparent outline-none ${t.inputBg} ${t.textMain}`}
           />
-          <p className={`text-[9px] mt-1 font-medium ${t.textMuted}`}>Konteks ini akan dibagikan ke Lomy.</p>
+          <p className={`caption mt-1 font-medium ${t.textMuted}`}>Konteks ini akan dibagikan ke Lomy.</p>
         </div>
       </div>
 

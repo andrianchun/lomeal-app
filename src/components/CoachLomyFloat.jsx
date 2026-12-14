@@ -32,11 +32,14 @@ function clampY(y) {
  * - Proactive nutrition speech bubble
  */
 export default function CoachLomyFloat({
+  t,
+  theme = 'dark',
   onOpenChat,
   nutritionInsight = null, // { title, message }
   hasUnreadChat = false,
   onPositionChange,        // callback(pos: {x,y}) → parent untuk origin animasi chat
 }) {
+  const isDark = theme === 'dark';
   // ── POSISI ──────────────────────────────────────────────────────────────
   const defaultPos = () => ({
     x: window.innerWidth - SIZE - EDGE_PAD,
@@ -232,7 +235,7 @@ export default function CoachLomyFloat({
     <>
       {/* Drop zone UI */}
       <div 
-        className={`fixed w-14 h-14 rounded-full flex items-center justify-center transition-all duration-200 z-[60] pointer-events-none ${showDragDrop ? 'opacity-100' : 'opacity-0 scale-75'} ${isHoveringDrop ? 'bg-rose-500/80 border-rose-500 scale-125 shadow-lg shadow-rose-500/50' : 'bg-black/30 dark:bg-white/20 border-white/30'} border-2`}
+        className={`fixed w-14 h-14 rounded-full flex items-center justify-center transition-[opacity,transform,background-color] duration-200 z-[60] pointer-events-none ${showDragDrop ? 'opacity-100' : 'opacity-0 scale-75'} ${isHoveringDrop ? 'bg-rose-500/80 border-rose-500 scale-125 shadow-lg shadow-rose-500/30' : 'bg-black/30 dark:bg-white/20 border-white/30'} border-2`}
         style={{ left: dropTarget.x, top: dropTarget.y }}
       >
         <X size={28} className={`${isHoveringDrop ? 'text-white' : 'text-zinc-400'} transition-colors duration-200`} />
@@ -255,9 +258,11 @@ export default function CoachLomyFloat({
         {/* ── SPEECH BUBBLE ─────────────────────────────────────────── */}
         {showInsight && nutritionInsight && !isDismissed && (
           <div
-            className="pointer-events-auto absolute w-[250px]
-              bg-[#0a1510]/98 backdrop-blur-xl border border-emerald-500/40
-              rounded-2xl p-3.5 shadow-2xl shadow-emerald-500/20"
+            className={`pointer-events-auto absolute w-[264px] backdrop-blur-xl border rounded-2xl p-3.5 shadow-xl ${
+              isDark
+                ? 'bg-[#0f1d16]/95 border-white/15 text-slate-100'
+                : 'bg-white/95 border-black/10 text-slate-900'
+            }`}
             style={{
               ...(snappedToRight ? { right: SIZE + 10 } : { left: SIZE + 10 }),
               ...(bubbleAbove ? { bottom: 0 } : { top: 0 }),
@@ -269,33 +274,32 @@ export default function CoachLomyFloat({
           >
             <button
               onClick={handleDismiss}
-              className="absolute top-2 right-2 text-neutral-500 hover:text-neutral-300 transition-colors"
+              aria-label="Tutup"
+              className={`absolute top-1.5 right-1.5 min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
             >
-              <X size={13} />
+              <X size={16} />
             </button>
-            <div className="flex items-center gap-1.5 mb-2 pr-4">
-              <span className="text-emerald-400 text-[10px] font-black uppercase tracking-widest">
-                🥗 {nutritionInsight.title || 'Lomy Insight'}
+            <div className="flex items-center gap-1.5 mb-1.5 pr-8">
+              <span className={`${t?.textAccent || 'text-emerald-600 dark:text-emerald-400'} caption font-bold`}>
+                {nutritionInsight.title || 'Lomy Insight'}
               </span>
             </div>
-            <p className="text-white/90 text-xs leading-relaxed mb-3">
+            <p className={`${t?.textMain || 'text-slate-900 dark:text-white'} text-sm leading-relaxed mb-3`}>
               {nutritionInsight.message}
             </p>
             <button
               onClick={handleOpenChat}
-              className="w-full flex items-center justify-between bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl transition-colors group"
+              className={`w-full min-h-[42px] flex items-center justify-between ${t?.bgAccentSoft || 'bg-green-500/15'} border ${t?.borderAccentSoft || 'border-green-500/30'} ${t?.textAccent || 'text-green-600 dark:text-green-400'} text-sm font-bold px-3.5 py-2 rounded-xl transition-colors group`}
             >
               <span>Tanya Coach Lomy</span>
-              <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
             </button>
           </div>
         )}
 
         {/* ── AVATAR ────────────────────────────────────────────────── */}
         <div
-          className="w-14 h-14 rounded-full border-2 border-emerald-400 bg-zinc-900
-            shadow-xl shadow-emerald-500/30 overflow-hidden relative
-            cursor-grab active:cursor-grabbing"
+          className={`w-14 h-14 rounded-full border-2 ${t?.borderAccent || 'border-green-500'} bg-zinc-900 shadow-lg overflow-hidden relative cursor-grab active:cursor-grabbing`}
           style={{
             backgroundImage: "url('/bg-dashboard.webp')",
             backgroundSize: '240%',
@@ -313,8 +317,7 @@ export default function CoachLomyFloat({
         {/* Titik unread */}
         {hasUnreadChat && (
           <span
-            className="absolute top-0 right-0 w-3.5 h-3.5 bg-rose-500 rounded-full pointer-events-none animate-pulse"
-            style={{ boxShadow: '0 0 6px 2px rgba(244,63,94,0.65)', animationDuration: '2.2s' }}
+            className="absolute top-0 right-0 w-3.5 h-3.5 bg-rose-500 rounded-full ring-2 ring-white dark:ring-[#070a08] pointer-events-none"
           />
         )}
       </div>

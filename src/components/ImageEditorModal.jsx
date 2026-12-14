@@ -68,6 +68,7 @@ const ImageEditorModal = ({
   const [rotation, setRotation] = useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const onCropComplete = useCallback((croppedArea, croppedAreaPixels) => {
     setCroppedAreaPixels(croppedAreaPixels);
@@ -76,13 +77,14 @@ const ImageEditorModal = ({
   const handleSave = async () => {
     if (!croppedAreaPixels || !imageSrc) return;
     playSoundEffect('click', soundEnabled);
+    setErrorMsg('');
     setIsProcessing(true);
     try {
       const croppedImage = await getCroppedImg(imageSrc, croppedAreaPixels, rotation);
       onSave(croppedImage);
     } catch (e) {
       console.error(e);
-      alert('Gagal memproses gambar');
+      setErrorMsg('Gagal memproses gambar. Coba lagi atau pilih foto lain.');
     } finally {
       setIsProcessing(false);
     }
@@ -112,6 +114,14 @@ const ImageEditorModal = ({
 
       <div className="absolute bottom-0 left-0 right-0 bg-black/80 backdrop-blur-md pb-safe border-t border-white/10">
         <div className="px-6 pt-4 pb-2 space-y-4">
+          {errorMsg && (
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 caption font-medium">
+              <span>{errorMsg}</span>
+              <button type="button" onClick={() => setErrorMsg('')} className="p-1 text-rose-200 hover:text-white" aria-label="Tutup pesan error">
+                <X size={16} />
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-4">
             <ZoomOut size={20} className="text-white/50" />
             <input

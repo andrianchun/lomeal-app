@@ -149,14 +149,11 @@ const SocialFeed = ({ t, theme, logymUser, showAlert, showConfirm, onPostCreated
     const isTopTen = leaderboard.some((u) => u.id === userId);
     return (
       <div className="shrink-0 relative">
-        {isTopTen && (
-          <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-cyan-300 via-blue-500 to-indigo-600 animate-pulse opacity-80 blur-[2px]" />
-        )}
-        <div className={`relative rounded-full ${isTopTen ? `ring-2 ring-blue-400 p-[2px] ${isDark ? 'bg-slate-800' : 'bg-white'}` : ''}`}>
+        <div className={`relative rounded-full ${isTopTen ? `ring-2 ring-emerald-500 p-[2px] ${isDark ? 'bg-[#0f1d16]' : 'bg-white'}` : ''}`}>
           {userPhoto ? (
             <img src={userPhoto} alt="" className={`w-9 h-9 rounded-full object-cover ${!isTopTen ? `ring-2 ${t.ringAccent} ring-opacity-20` : ''}`} />
           ) : (
-            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black ${!isTopTen ? `${t.bgAccentSoft} ${t.textAccent} ring-2 ${t.ringAccent} ring-opacity-20` : 'bg-blue-100 text-blue-600'}`}>
+            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold ${!isTopTen ? `${t.bgAccentSoft} ${t.textAccent} ring-2 ${t.ringAccent} ring-opacity-20` : 'bg-emerald-100 text-emerald-700'}`}>
               {(userName || '?').charAt(0).toUpperCase()}
             </div>
           )}
@@ -184,7 +181,7 @@ const SocialFeed = ({ t, theme, logymUser, showAlert, showConfirm, onPostCreated
           <button
             key={f.id}
             onClick={() => setSourceFilter(f.id)}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${sourceFilter === f.id ? `${t.bgAccentSoft} ${t.textAccent} border ${t.borderAccentSoft}` : `${t.textMuted} border ${t.border}`}`}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-full caption font-bold transition-colors ${sourceFilter === f.id ? `${t.bgAccentSoft} ${t.textAccent} border ${t.borderAccentSoft}` : `${t.textMuted} border ${t.border}`}`}
           >
             {f.label}
           </button>
@@ -209,13 +206,13 @@ const SocialFeed = ({ t, theme, logymUser, showAlert, showConfirm, onPostCreated
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <p className={`font-black text-sm ${t.textMain}`}>{post.userName || 'Anonim'}</p>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide ${post.sourceApp === 'lomeal' ? `${t.bgAccentSoft} ${t.textAccent}` : 'bg-blue-500/15 text-blue-400'}`}>
+                    <span className={`px-2 py-0.5 rounded-full caption font-bold ${post.sourceApp === 'lomeal' ? `${t.bgAccentSoft} ${t.textAccent}` : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}`}>
                       {post.sourceApp === 'lomeal' ? 'Lomeal' : 'Logym'}
                     </span>
-                    <span className={`text-[10px] ${t.textMuted}`}>· {timeAgo(post.timestamp)}</span>
+                    <span className={`caption ${t.textMuted}`}>· {timeAgo(post.timestamp)}</span>
                   </div>
                   {post.type === 'recipe' && post.recipeName && (
-                    <p className={`text-xs font-bold mt-0.5 ${t.textAccent}`}>🍽️ Resep: {post.recipeName}</p>
+                    <p className={`caption font-bold mt-0.5 ${t.textAccent}`}>Resep: {post.recipeName}</p>
                   )}
                 </div>
                 <div className="relative shrink-0">
@@ -268,7 +265,7 @@ const SocialFeed = ({ t, theme, logymUser, showAlert, showConfirm, onPostCreated
                 <div className={`mt-3 pt-3 border-t ${t.border} flex flex-col gap-2`}>
                   {(comments[post.id] || []).map((c) => (
                     <div key={c.id} className="flex items-start gap-2">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${t.bgAccentSoft} ${t.textAccent}`}>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center caption font-bold shrink-0 ${t.bgAccentSoft} ${t.textAccent}`}>
                         {(c.userName || '?').charAt(0).toUpperCase()}
                       </div>
                       <p className={`text-xs ${t.textMain}`}><span className="font-bold">{c.userName}</span> {c.text}</p>

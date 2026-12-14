@@ -67,6 +67,7 @@ export const SharedDietStepRenderer = ({
   onHealthConnect,
   onAppleHealth,
   fromLogym,
+  logymConnected = false,
 }) => {
   // Dipanggil TANPA SYARAT (bukan di dalam if (stepKey === 'consent')) — hook gak boleh
   // bersyarat. Aman dipanggil buat semua step (cuma dipakai kalau stepKey === 'consent'),
@@ -88,6 +89,21 @@ export const SharedDietStepRenderer = ({
     // Sengaja cuma sekali per mount (stepKey tetap seumur hidup instance ini, lihat
     // komentar showLegalModal) — onSyncDomus dari parent bikin fungsi baru tiap render,
     // kalau dimasukkan ke deps bakal fetch ulang ke Firestore tiap kali parent re-render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [hcConnected, setHcConnected] = useState(false);
+  useEffect(() => {
+    if (stepKey !== 'connect') return;
+    let cancelled = false;
+    hcCheckStatus()
+      .then((res) => {
+        if (!cancelled && (res?.readAuthorized?.length || res?.writeAuthorized?.length)) {
+          setHcConnected(true);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -127,7 +143,7 @@ export const SharedDietStepRenderer = ({
               <div className="flex-1">
                 <p className={`text-sm font-bold leading-tight mb-1 ${t.textMain} flex items-center gap-2 flex-wrap`}>
                   Riset Anonim
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${isDark ? 'bg-white/10' : 'bg-black/10'} ${t.textMuted}`}>Opsional</span>
+                  <span className={`caption font-bold px-2 py-0.5 rounded-md ${isDark ? 'bg-white/10' : 'bg-black/10'} ${t.textMuted}`}>Opsional</span>
                 </p>
                 <p className={`text-xs leading-relaxed ${t.textMuted}`}>Data saya yang SUDAH DIANONIMKAN (tanpa nama, tanpa identitas) boleh dipakai pengembang untuk riset internal demi meningkatkan kualitas aplikasi.</p>
               </div>
@@ -140,15 +156,6 @@ export const SharedDietStepRenderer = ({
   }
 
   if (stepKey === 'connect') {
-    const [hcConnected, setHcConnected] = useState(false);
-    useEffect(() => {
-      hcCheckStatus().then(res => {
-        if (res?.readAuthorized?.length || res?.writeAuthorized?.length) {
-          setHcConnected(true);
-        }
-      });
-    }, []);
-
     return (
       <div className="flex-1 flex flex-col gap-4 overflow-y-auto hide-scrollbar pb-6">
         {fromLogym ? (
@@ -311,14 +318,14 @@ export const SharedDietStepRenderer = ({
           return (
             <div className={`mt-4 p-3 rounded-2xl ${isDark ? 'bg-white/5 border-white/10' : 'bg-black/5 border-black/10'} border flex justify-between items-center text-sm`}>
               <div className="flex flex-col">
-                <span className={`text-[10px] ${!isDark ? 'text-black/60' : 'text-slate-400'}`}>BMI Kamu</span>
+                <span className={`caption ${!isDark ? 'text-black/60' : 'text-slate-400'}`}>BMI Kamu</span>
                 <span className={`font-bold ${!isDark ? 'text-black' : t.textMain}`}>{currentBmi}</span>
               </div>
               <div className="flex flex-col items-center px-2">
-                <span className={`font-bold ${t.textAccent} text-[11px] bg-black/5 dark:bg-white/10 px-2 py-1 rounded-full whitespace-nowrap`}>{insightText}</span>
+                <span className={`font-bold ${t.textAccent} caption bg-black/5 dark:bg-white/10 px-2.5 py-1 rounded-full whitespace-nowrap`}>{insightText}</span>
               </div>
               <div className="flex flex-col text-right">
-                <span className={`text-[10px] ${!isDark ? 'text-black/60' : 'text-slate-400'}`}>Target BMI</span>
+                <span className={`caption ${!isDark ? 'text-black/60' : 'text-slate-400'}`}>Target BMI</span>
                 <span className={`font-bold ${!isDark ? 'text-black' : t.textMain}`}>{targetBmi}</span>
               </div>
             </div>
@@ -426,7 +433,7 @@ export const SharedDietStepRenderer = ({
                     />
                     <span className={`absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold ${t.textMuted}`}>g/kg</span>
                   </div>
-                  <p className={`text-[11px] ${t.textMuted} mt-1.5`}>
+                  <p className={`caption ${t.textMuted} mt-1.5`}>
                     Normalnya: <span className={t.textMain}>1.6 – 2.2 g/kg</span> untuk hipertrofi otot.
                   </p>
                 </div>
@@ -540,13 +547,13 @@ export const SharedDietStepRenderer = ({
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
           </button>
-          <p className={`text-[10px] mt-1.5 px-1 font-bold ${t.textMuted}`}>Maksimal isi manual 10 bahan</p>
+          <p className={`caption mt-1.5 px-1 font-bold ${t.textMuted}`}>Maksimal isi manual 10 bahan</p>
         </div>
 
         {/* Bahan dipilih */}
         {kulkasList.length > 0 && (
           <div className="mt-2">
-            <p className={`text-[10px] font-bold ${t.textMuted} mb-2`}>Bahan dipilih ({kulkasList.length}):</p>
+            <p className={`caption font-bold ${t.textMuted} mb-2`}>Bahan dipilih:</p>
             <div className="flex flex-wrap gap-2 max-h-[150px] overflow-y-auto hide-scrollbar">
               {kulkasList.map((item, idx) => (
                 <button key={`${item.id || item}-${idx}`}
@@ -570,7 +577,7 @@ export const SharedDietStepRenderer = ({
           </div>
         ) : (
           <div className="mt-2">
-            <p className={`text-[10px] font-bold ${t.textMuted} mb-2`}>Domus</p>
+            <p className={`caption font-bold ${t.textMuted} mb-2`}>Domus</p>
             <div className="flex flex-wrap gap-2">
               {domusItems.map(f => {
                 const isSelected = kulkasList.some(item => item.id === f.id);

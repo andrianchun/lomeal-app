@@ -4,19 +4,21 @@ import { getLocalYMD } from '../data/constants';
 import { formatNumber } from '../utils/numberFormat';
 import { computeDayTotals, calcTEF, calcDynamicTarget, computeDaySummary } from '../data/nutrition';
 import { extractLyfitDay } from '../utils/lyfitSync';
+import { resolveBcp47Locale } from '../utils/i18n';
+import { centerOnClick } from '../utils/stripCenter';
 
-const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, targets = {}, profile, soundEnabled, playSoundEffect, onPointClick, language }) => {
+const NutritionChart = ({ t, theme, lang, daysMap = {}, lyfitYearData, lyfitToday, targets = {}, profile, soundEnabled, playSoundEffect, onPointClick, language }) => {
   const chartMetricsList = [
-      { key: 'calories', label: 'Kalori', color: theme === 'dark' ? '#7c85d4' : '#4f46e5', type: 'grouped',
+      { key: 'calories', label: 'Kalori', color: theme === 'dark' ? '#22c55e' : '#16a34a', type: 'grouped',
         subMetrics: [
-            { key: 'nutritionCalories', label: 'Dimakan', color: theme === 'dark' ? '#3daa5c' : '#059669' },
-            { key: 'activityCalories', label: 'Dibakar', color: theme === 'dark' ? '#5090d4' : '#2563eb' }
+            { key: 'nutritionCalories', label: 'Dimakan', color: theme === 'dark' ? '#22c55e' : '#16a34a' },
+            { key: 'activityCalories', label: 'Dibakar', color: theme === 'dark' ? '#38bdf8' : '#0284c7' }
         ]
       },
-      { key: 'delta', label: 'Delta', color: theme === 'dark' ? '#3daa5c' : '#059669', type: 'single' },
-      { key: 'protein', label: 'Protein', color: theme === 'dark' ? '#c98920' : '#f59e0b', type: 'single' },
-      { key: 'fat', label: 'Lemak', color: theme === 'dark' ? '#cd4a4a' : '#dc2626', type: 'single' },
-      { key: 'carbs', label: 'Karbo', color: theme === 'dark' ? '#3a8fbf' : '#0ea5e9', type: 'single' }
+      { key: 'delta', label: 'Delta', color: theme === 'dark' ? '#22c55e' : '#16a34a', type: 'single' },
+      { key: 'protein', label: 'Protein', color: theme === 'dark' ? '#22c55e' : '#16a34a', type: 'single' },
+      { key: 'carbs', label: 'Karbo', color: theme === 'dark' ? '#eab308' : '#d97706', type: 'single' },
+      { key: 'fat', label: 'Lemak', color: theme === 'dark' ? '#f87171' : '#dc2626', type: 'single' }
   ];
 
   const [activeMetric, setActiveMetric] = useState('calories');
@@ -56,7 +58,7 @@ const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, tar
           }
 
           data.push({
-              name: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }),
+              name: d.toLocaleDateString(lang?.locale || resolveBcp47Locale(language), { day: 'numeric', month: 'short' }),
               dateFull: entry.dateStr,
               nutritionCalories: summary.eatenKcal > 0 ? Math.round(summary.eatenKcal) : null,
               activityCalories: summary.burnedTotal > 0 ? Math.round(summary.burnedTotal) : null,
@@ -72,12 +74,14 @@ const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, tar
           });
       });
       return data;
-  }, [daysMap, lyfitYearData, lyfitToday, targets, profile]);
+  }, [daysMap, lyfitYearData, lyfitToday, targets, profile, lang?.locale, language]);
 
   const scrollRef = useRef(null);
 
   // Pinch-to-zoom logic
   const [pointWidth, setPointWidth] = useState(45);
+  const pinchStartDistRef = useRef(null);
+  const initialPointWidthRef = useRef(pointWidth);
   const touchState = useRef({ initialDist: 0, initialPointWidth: 45, pinchRatio: 0, scrollRelCenterX: 0 });
   const scrollTarget = useRef(null);
 
@@ -225,6 +229,7 @@ const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, tar
               onScroll={handleScroll}
               onTouchStartCapture={handleTouchStart} 
               onTouchMoveCapture={handleTouchMove}
+              onTouchEndCapture={() => { pinchStartDistRef.current = null; }}
               className="w-full overflow-x-auto scrollbar-hide mb-4 touch-pan-x pt-2" 
               style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}>
              <div style={{ width: `${chartWidth}px`, height: '280px' }} className="cursor-crosshair relative">
@@ -314,11 +319,11 @@ const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, tar
                                            if (item.dataKey && item.dataKey.startsWith('target')) {
                                                color = theme === 'dark' ? '#facc15' : '#ca8a04';
                                            } else if (activeMetric === 'protein') {
-                                               color = theme === 'dark' ? '#fbbf24' : '#d97706';
+                                               color = theme === 'dark' ? '#4ade80' : '#16a34a';
                                            } else if (activeMetric === 'fat') {
                                                color = theme === 'dark' ? '#f87171' : '#dc2626';
                                            } else if (activeMetric === 'carbs') {
-                                               color = theme === 'dark' ? '#38bdf8' : '#0284c7';
+                                               color = theme === 'dark' ? '#fbbf24' : '#d97706';
                                            }
                                        }
 
@@ -398,11 +403,11 @@ const NutritionChart = ({ t, theme, daysMap = {}, lyfitYearData, lyfitToday, tar
              </div>
          </div>
          
-         <div className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
+         <div onClick={centerOnClick} className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar snap-x" style={{ WebkitOverflowScrolling: 'touch' }}>
             {chartMetricsList.map(metric => {
                 const isActive = activeMetric === metric.key;
                 return (
-                    <button key={metric.key} onClick={() => toggleChartMetric(metric.key)} className="px-3 py-1.5 rounded-full caption font-black transition-all border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center h-8" style={{ backgroundColor: isActive ? metric.color : 'transparent', borderColor: metric.color, color: isActive ? '#fff' : metric.color, opacity: isActive ? 1 : 0.5 }}>
+                    <button key={metric.key} onClick={() => toggleChartMetric(metric.key)} className="min-h-[42px] px-3.5 py-1.5 rounded-full caption font-bold transition-colors border active:scale-95 whitespace-nowrap snap-start flex items-center justify-center" style={{ backgroundColor: isActive ? metric.color : 'transparent', borderColor: metric.color, color: isActive ? '#fff' : metric.color, opacity: isActive ? 1 : 0.7 }}>
                         {metric.label}
                     </button>
                 )

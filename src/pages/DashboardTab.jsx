@@ -19,7 +19,7 @@ import useBackClose from '../hooks/useBackClose';
  * Murni panel pemantauan; tidak ada aksi input/edit di sini.
  */
 const DashboardTab = ({ 
-  t, theme, user, logymUser, profile, daysMap, lyfitToday, lyfitYearData, saveProfilePatch, todayYmd = getLocalYMD(),
+  t, theme, lang, language, user, logymUser, profile, daysMap, lyfitToday, lyfitYearData, saveProfilePatch, todayYmd = getLocalYMD(),
   showAlert, showToast, showConfirm, aiKey, ensureMonth
 }) => {
   const [showAiModal, setShowAiModal] = useState(false);
@@ -182,12 +182,12 @@ const DashboardTab = ({
           <div className="flex justify-between items-baseline mb-1">
             <span className={`caption ${t.textMuted}`}>{mc.label}</span>
             <div className="flex items-center gap-2">
-              <span className="caption font-black bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded" style={{ color: mc.hex }}>{Math.round(actualPct)}%</span>
+              <span className="caption font-bold bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded" style={{ color: mc.hex }}>{Math.round(actualPct)}%</span>
               <span className={`caption ${t.textMain}`}>{Math.round(value)}<span className={t.textMuted}>/{target}g</span></span>
             </div>
           </div>
           <div className={`h-2 rounded-full overflow-hidden ${t.bgSunken}`}>
-            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${barWidth}%`, backgroundColor: mc.hex }} />
+            <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${barWidth}%`, backgroundColor: mc.hex }} />
           </div>
         </div>
     );
@@ -202,9 +202,9 @@ const DashboardTab = ({
         <div>
           <h1 className="h1">
             <span className={t.textMain}>Halo, </span>
-            <span className={`bg-gradient-to-r ${t.gradientText} bg-clip-text text-transparent`}>{logymUser?.displayName || user?.displayName || 'Sobat'}</span>
+            <span className={t.textAccent}>{logymUser?.displayName || user?.displayName || 'Sobat'}</span>
           </h1>
-          <p className={`body-md ${t.textMuted} mt-0.5`}>{new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+          <p className={`body-md ${t.textMuted} mt-0.5`}>{new Date().toLocaleDateString(lang?.locale || 'id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
         </div>
 
         {/* Tombol Konsul saat Floating Coach sedang di-hide */}
@@ -213,14 +213,14 @@ const DashboardTab = ({
             onClick={() => {
               window.dispatchEvent(new CustomEvent('toggle-lomy-float', { detail: { action: 'showAndOpen' } }));
             }}
-            className="flex flex-col items-center justify-center gap-1 bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 rounded-2xl px-3 py-1.5 hover:bg-emerald-500/25 transition-all shadow-md shadow-emerald-500/10 animate-in zoom-in-90 duration-300 active:scale-95 shrink-0"
+            className="flex flex-col items-center justify-center gap-1 min-h-[44px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-2xl px-3 py-1.5 hover:bg-emerald-500/25 transition-colors shadow-sm animate-in zoom-in-90 duration-300 active:scale-95 shrink-0"
             title="Buka Coach Lomy"
           >
             <div
               className="w-10 h-10 rounded-full overflow-hidden bg-zinc-900 border-2 border-emerald-400 shadow-sm shrink-0"
               style={{ backgroundImage: "url('/bg-dashboard.webp')", backgroundSize: '240%', backgroundPosition: '45% 10%' }}
             />
-            <span className="text-[10px] font-black tracking-wider uppercase whitespace-nowrap leading-none">Konsul</span>
+            <span className="caption font-bold whitespace-nowrap leading-none">Konsul</span>
           </button>
         )}
       </div>
@@ -229,11 +229,11 @@ const DashboardTab = ({
       <div id="lomeal-main-card" className="relative anim-rise pt-2">
         {/* Tombol target settings & pensil biometrik — naik ke luar kartu */}
         <div className="absolute top-0 right-2 z-30 flex items-center gap-2">
-          <button onClick={() => setShowTargetSettings(true)} className={`p-2 rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all active:scale-95`} aria-label="Target & preferensi">
-            <Settings size={15} />
+          <button onClick={() => setShowTargetSettings(true)} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-colors active:scale-95`} aria-label="Target & preferensi">
+            <Settings size={18} />
           </button>
-          <button onClick={() => setShowBiometricModal(true)} className={`p-2 rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all active:scale-95`} aria-label="Profil Biometrik">
-            <Pencil size={15} />
+          <button onClick={() => setShowBiometricModal(true)} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-colors active:scale-95`} aria-label="Profil Biometrik">
+            <Pencil size={18} />
           </button>
         </div>
 
@@ -254,7 +254,7 @@ const DashboardTab = ({
         <div className="relative z-20 px-5 pb-5 pt-[54px]">
           <div className="flex flex-col items-end gap-4">
             <RingChart size={148} stroke={12} progress={ringProgress} color={ringColor} glass>
-              <span className={`text-3xl font-black tabular-nums ${t.textMain}`}>{Math.round(Math.abs(remaining)).toLocaleString('id-ID')}</span>
+              <span className={`text-3xl font-extrabold tabular-nums ${t.textMain}`}>{Math.round(Math.abs(remaining)).toLocaleString('id-ID')}</span>
               <span className={`caption ${t.textMuted}`}>{remainingText}</span>
             </RingChart>
 
@@ -265,7 +265,7 @@ const DashboardTab = ({
                 <button
                   type="button"
                   onClick={() => setShowTargetSettings(true)}
-                  className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-bold active:scale-95 transition-transform ${programBadgeClass}`}
+                  className={`inline-flex items-center min-h-[36px] px-3 py-1 rounded-full border caption font-semibold active:scale-95 transition-transform ${programBadgeClass}`}
                   title="Ketuk untuk mengubah fase & target kalori"
                 >
                   <span>{programBadgeLabel}</span>
@@ -274,7 +274,7 @@ const DashboardTab = ({
                 <button
                   type="button"
                   onClick={() => setShowCalorieModal(true)}
-                  className="text-right text-[11px] font-bold tabular-nums active:scale-95 transition-transform"
+                  className="text-right caption font-semibold tabular-nums active:scale-95 transition-transform"
                   title="Selisih kalori dimakan vs dibakar (ketuk untuk rincian)"
                 >
                   {displayKcal > 0 && burnedTotal > 0 ? (
@@ -295,7 +295,7 @@ const DashboardTab = ({
                 {/* Kiri: Kalori Dimakan */}
                 <div className="flex flex-col items-start w-[48%]">
                   <p className={`h3 ${t.textMuted}`}>Kalori Dimakan</p>
-                  <p className={`text-xl font-black tabular-nums ${t.textAccent} mt-0.5`}>
+                  <p className={`text-xl font-extrabold tabular-nums ${t.textAccent} mt-0.5`}>
                     {Math.round(displayKcal).toLocaleString('id-ID')}
                     <span className={`caption ${t.textMuted} ml-1`}>/ {Math.round(targetKcal).toLocaleString('id-ID')} kkal</span>
                   </p>
@@ -310,16 +310,16 @@ const DashboardTab = ({
                 {/* Kanan: Kalori Dibakar (Interaktif -> Buka Modal 4 Pilar) */}
                 <div 
                   onClick={() => setShowCalorieModal(true)}
-                  className="flex flex-col items-end w-[48%] text-right cursor-pointer group active:scale-[0.98] transition-all select-none"
+                  className="flex flex-col items-end w-[48%] text-right cursor-pointer group active:scale-[0.98] transition-transform select-none"
                   title="Klik untuk melihat rincian 4 Pilar Kalori Dibakar (BMR, NEAT, EAT, TEF)"
                 >
-                  <p className={`h3 ${t.textMuted} group-hover:text-sky-400 transition-colors`}>
+                  <p className={`h3 ${t.textMuted} group-hover:text-sky-500 transition-colors`}>
                     Kalori Dibakar
                   </p>
-                  <p className="text-xl font-black tabular-nums text-sky-400 mt-0.5">{Math.round(Number(burnedTotal) || 0).toLocaleString('id-ID')}</p>
+                  <p className="text-xl font-extrabold tabular-nums text-sky-500 dark:text-sky-400 mt-0.5">{Math.round(Number(burnedTotal) || 0).toLocaleString('id-ID')}</p>
                   {logymUser ? (
                     <div className={`caption ${t.textMuted} mt-0.5 flex items-center justify-end gap-1.5`}>
-                      <span className="px-1 py-0.5 rounded bg-sky-500/20 text-sky-500 text-[8px] uppercase font-bold tracking-wider">LOGYM</span>
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 caption font-semibold">Logym</span>
                       {workoutCount > 0 ? `${workoutCount} latihan` : '0 latihan'}
                     </div>
                   ) : (
@@ -360,14 +360,15 @@ const DashboardTab = ({
                          }
                      }, 320);
                  }}
-                 className={`no-swipe p-2 rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-all`}
+                 className={`no-swipe min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full bg-green-500/10 dark:bg-green-500/20 backdrop-blur-md shadow-sm ${t.textMuted} hover:${t.textMain} border ${t.border} transition-colors`}
+                 aria-label="Rincian mikronutrisi"
              >
-                 {isChartExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
+                 {isChartExpanded ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}
              </button>
-             <div className="w-8 flex justify-end relative">
+             <div className="w-11 flex justify-end relative">
                {warnings.length > 0 && (
-                 <button onClick={() => { setShowWarnings(true); setSelectedNutrientForBreakdown(null); }} className="relative p-2 text-amber-500 bg-amber-500/10 dark:bg-amber-500/20 rounded-full hover:bg-amber-500/20 transition-all">
-                   <AlertTriangle size={16} />
+                 <button onClick={() => { setShowWarnings(true); setSelectedNutrientForBreakdown(null); }} aria-label="Perhatian nutrisi" className="relative min-w-[42px] min-h-[42px] inline-flex items-center justify-center text-amber-500 bg-amber-500/10 dark:bg-amber-500/20 rounded-full hover:bg-amber-500/20 transition-colors">
+                   <AlertTriangle size={18} />
                  </button>
                )}
              </div>
@@ -375,9 +376,9 @@ const DashboardTab = ({
         </div>
 
         {/* Subcard Accordion Nutrisi */}
-        <div id="nutrisi-subcard" className={`grid relative z-10 transition-all duration-300 ease-in-out ${isChartExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
+        <div id="nutrisi-subcard" className={`grid relative z-10 transition-[grid-template-rows,opacity] duration-300 ease-in-out ${isChartExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'}`}>
             <div className="overflow-hidden">
-              <div className={`rounded-b-3xl border border-t-0 ${t.border} bg-white dark:bg-zinc-900 relative -mt-5 pt-10 pb-6 px-5`}>
+              <div className={`rounded-b-3xl border border-t-0 ${t.border} bg-white dark:bg-[#0f1d16] relative -mt-5 pt-10 pb-6 px-5`}>
                 <div className="flex flex-col gap-3.5">
                   {(() => {
                     const activeMicros = microChips.filter(n => effectiveTargets[n.key] && (totals[n.key] || 0) > 0);
@@ -397,12 +398,12 @@ const DashboardTab = ({
                           <div className="flex justify-between items-baseline">
                             <span className={`caption ${t.textMuted}`}>{n.label}</span>
                             <div className="flex items-center gap-2">
-                               <span className={`caption font-black ${s.text} bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded`}>{Math.round(actualPct)}%</span>
+                               <span className={`caption font-bold ${s.text} bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded`}>{Math.round(actualPct)}%</span>
                                <span className={`caption ${t.textMain} tabular-nums`}>{(totals[n.key] || 0) < 10 ? Number((totals[n.key] || 0).toFixed(2)) : Math.round(totals[n.key] || 0)}<span className={t.textMuted}>/{target}{n.unit || 'mg'}</span></span>
                             </div>
                           </div>
                           <div className={`h-2 rounded-full overflow-hidden ${t.bgSunken}`}>
-                            <div className={`h-full rounded-full transition-all duration-500 ${s.bg}`} style={{ width: `${barWidth}%` }} />
+                            <div className={`h-full rounded-full transition-[width] duration-500 ${s.bg}`} style={{ width: `${barWidth}%` }} />
                           </div>
                         </div>
                       );
@@ -418,7 +419,7 @@ const DashboardTab = ({
       <div className="relative flex flex-col w-full min-w-0 anim-rise mt-6" style={{ animationDelay: '90ms' }}>
          <div className="relative z-20">
              {/* Latar Belakang Kartu Utama */}
-             <div className={`absolute inset-x-0 top-0 bottom-0 rounded-2xl border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/45 backdrop-blur-md'} shadow-sm z-0`} />
+             <div className={`absolute inset-x-0 top-0 bottom-0 rounded-2xl border ${t.border} ${theme === 'dark' ? 'bg-black/40 backdrop-blur-md' : 'bg-white/60 backdrop-blur-md'} shadow-sm z-0`} />
 
              {/* Coach Pop-out (seperti Logym Aktivitas Harian) */}
              <div 
@@ -435,7 +436,7 @@ const DashboardTab = ({
              <div className="relative z-20">
              <div className="pt-2 pb-4 no-swipe">
                  <NutritionChart
-                      t={t} theme={theme} daysMap={daysMap} targets={targets} profile={profile}
+                      t={t} theme={theme} lang={lang} language={language} daysMap={daysMap} targets={targets} profile={profile}
                      lyfitYearData={lyfitToday === null && lyfitToday === undefined ? null : lyfitYearData}
                      lyfitToday={lyfitToday}
                  />
@@ -458,20 +459,23 @@ const DashboardTab = ({
       )}
 
       {showWarnings && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe" onClick={() => setShowWarnings(false)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe overscroll-none" onClick={() => setShowWarnings(false)}>
           <div
-            className={`relative w-full sm:max-w-md rounded-[2rem] border ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shadow-[0_8px_32px_-10px_rgba(239,68,68,0.35)] ${theme === 'dark' ? 'bg-white/[0.06]' : 'bg-white/70'} backdrop-blur-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl`}
+            className={`relative w-full sm:max-w-md rounded-[2rem] border ${t.border} ${t.bgCardSolid} max-h-[88vh] flex flex-col overflow-hidden shadow-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             {!selectedNutrientForBreakdown ? (
               <>
-                <div className={`flex items-center justify-center px-5 py-4 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shrink-0`}>
-                  <h2 className={`h3 text-amber-500 flex items-center gap-2`}>
+                <div className={`flex items-center justify-between px-5 py-4 border-b ${t.border} shrink-0`}>
+                  <h2 className="h2 text-amber-500 flex items-center gap-2">
                     <AlertTriangle size={20} />
                     Perhatian Nutrisi
                   </h2>
+                  <button onClick={() => setShowWarnings(false)} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg} ${t.textMuted} hover:${t.textMain} transition-colors`}>
+                    <X size={20} />
+                  </button>
                 </div>
-                <div className="p-5 overflow-y-auto space-y-3 flex-1">
+                <div className="p-5 overflow-y-auto overscroll-contain touch-pan-y space-y-3 flex-1">
                   {warnings.map((w, i) => {
                     const isClickable = w.nutrient && w.nutrient !== 'diet' && w.nutrient !== 'allergy';
                     const s = w.level === 'danger' ? STATUS.danger : STATUS.warn;
@@ -485,7 +489,7 @@ const DashboardTab = ({
                           <AlertTriangle size={18} className={`shrink-0 ${s.text} mt-0.5`} />
                           <span className={`body-md font-semibold ${t.textMain}`}>{w.message}</span>
                         </div>
-                        {isClickable && <span className="text-[11px] opacity-70 ml-8">Ketuk untuk melihat sumber makanan &rarr;</span>}
+                        {isClickable && <span className={`caption opacity-75 ml-8 ${t.textMuted}`}>Ketuk untuk melihat sumber makanan</span>}
                       </div>
                     );
                   })}
@@ -498,22 +502,22 @@ const DashboardTab = ({
 
                 return (
                   <>
-                    <div className={`flex items-center px-5 py-4 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shrink-0`}>
-                      <button onClick={() => setSelectedNutrientForBreakdown(null)} className={`p-1.5 rounded-full bg-black/5 dark:bg-white/5 ${t.textMuted} mr-2 hover:${t.textMain} transition-colors`}>
-                        <X size={16} />
+                    <div className={`flex items-center px-5 py-4 border-b ${t.border} shrink-0`}>
+                      <button onClick={() => setSelectedNutrientForBreakdown(null)} aria-label="Kembali" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg} ${t.textMuted} mr-2 hover:${t.textMain} transition-colors`}>
+                        <X size={18} />
                       </button>
-                      <h2 className={`h3 ${t.textMain}`}>Sumber {nut?.label}</h2>
+                      <h2 className={`h2 ${t.textMain}`}>Sumber {nut?.label}</h2>
                     </div>
-                    <div className="p-5 overflow-y-auto space-y-2 flex-1">
+                    <div className="p-5 overflow-y-auto overscroll-contain touch-pan-y space-y-2 flex-1">
                       {contributors.length > 0 ? contributors.map((c, i) => (
-                        <div key={i} className={`flex justify-between items-center p-3.5 rounded-xl border ${t.border} bg-black/5 dark:bg-white/5`}>
-                          <p className={`body-md font-bold ${t.textMain} truncate pr-2`}>{c.name}</p>
-                          <p className={`body-md font-black ${t.textAccent} shrink-0`}>
-                            {c.amount < 10 ? Number(c.amount.toFixed(2)) : Math.round(c.amount)}<span className="text-xs font-normal opacity-70 ml-0.5">{nut?.unit}</span>
+                        <div key={i} className={`flex justify-between items-center p-3.5 rounded-xl border ${t.border} ${t.bgSunken}`}>
+                          <p className={`body-md font-semibold ${t.textMain} truncate pr-2`}>{c.name}</p>
+                          <p className={`body-md font-bold tabular-nums ${t.textAccent} shrink-0`}>
+                            {c.amount < 10 ? Number(c.amount.toFixed(2)) : Math.round(c.amount)}<span className="caption font-normal opacity-75 ml-0.5">{nut?.unit}</span>
                           </p>
                         </div>
                       )) : (
-                        <p className={`body-sm ${t.textMuted} text-center py-6`}>Belum ada data sumber makanan untuk nutrisi ini.</p>
+                        <p className={`body-md ${t.textMuted} text-center py-6`}>Belum ada data sumber makanan untuk nutrisi ini.</p>
                       )}
                     </div>
                   </>
@@ -526,17 +530,17 @@ const DashboardTab = ({
       {/* ===== MODAL METABOLISME HARIAN (TDEE) ===== */}
       {showCalorieModal && (
         <div 
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-swipe overscroll-none"
           onClick={() => setShowCalorieModal(false)}
         >
           <div
-            className={`relative w-full sm:max-w-md rounded-[2rem] border ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shadow-[0_8px_32px_-10px_rgba(16,185,129,0.35)] ${theme === 'dark' ? 'bg-zinc-900/95' : 'bg-white/95'} backdrop-blur-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl`}
+            className={`relative w-full sm:max-w-md rounded-[2rem] border ${t.border} ${t.bgCardSolid} max-h-[88vh] flex flex-col overflow-hidden shadow-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal */}
-            <div className={`flex items-center justify-between px-5 py-4 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} shrink-0`}>
+            <div className={`flex items-center justify-between px-5 py-4 border-b ${t.border} shrink-0`}>
               <div>
-                <h2 className={`h3 ${t.textMain}`}>
+                <h2 className={`h2 ${t.textMain}`}>
                   Metabolisme Harian (TDEE)
                 </h2>
                 <p className={`caption ${t.textMuted} mt-0.5`}>
@@ -545,21 +549,22 @@ const DashboardTab = ({
               </div>
               <button 
                 onClick={() => setShowCalorieModal(false)} 
-                className={`p-1.5 rounded-full bg-black/5 dark:bg-white/5 ${t.textMuted} hover:${t.textMain} transition-colors`}
+                aria-label="Tutup"
+                className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.btnBg} ${t.textMuted} hover:${t.textMain} transition-colors shrink-0`}
               >
-                <X size={18} />
+                <X size={20} />
               </button>
             </div>
 
             {/* Content List */}
-            <div className="p-5 overflow-y-auto space-y-3 flex-1">
+            <div className="p-5 overflow-y-auto overscroll-contain touch-pan-y space-y-3 flex-1">
               {/* Total Banner */}
-              <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-emerald-500/20 bg-emerald-50'} flex items-baseline justify-between`}>
-                <span className={`body-md font-bold ${theme === 'dark' ? 'text-emerald-300' : 'text-emerald-700'}`}>
+              <div className={`p-4 rounded-2xl border ${t.borderAccentSoft} ${t.bgAccentSoft} flex items-baseline justify-between`}>
+                <span className={`body-md font-bold ${t.textAccent}`}>
                   Total Kalori Dibakar
                 </span>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-black text-emerald-500 dark:text-emerald-400">
+                  <span className={`text-2xl font-extrabold tabular-nums ${t.textAccent}`}>
                     {Math.round(Number(burnedTotal) || 0).toLocaleString('id-ID')}
                   </span>
                   <span className={`caption ${t.textMuted}`}>kkal</span>
@@ -571,8 +576,8 @@ const DashboardTab = ({
                 {/* 1. BMR */}
                 <div className="py-3 flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="body-md font-bold text-blue-400 flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                    <div className="body-md font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0"></span>
                       BMR (Basal Metabolic Rate)
                     </div>
                     <p className={`caption ${t.textMuted} mt-0.5 leading-snug`}>
@@ -580,7 +585,7 @@ const DashboardTab = ({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className={`body-lg font-black ${t.textMain} whitespace-nowrap`}>
+                    <span className={`body-lg font-bold tabular-nums ${t.textMain} whitespace-nowrap`}>
                       {Math.round(Number(bmrDisplay) || 0).toLocaleString('id-ID')}{' '}
                       <span className={`caption font-normal ${t.textMuted}`}>kkal</span>
                     </span>
@@ -590,8 +595,8 @@ const DashboardTab = ({
                 {/* 2. NEAT */}
                 <div className="py-3 flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="body-md font-bold text-indigo-400 flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
+                    <div className="body-md font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
                       NEAT (Aktivitas Spontan)
                     </div>
                     <p className={`caption ${t.textMuted} mt-0.5 leading-snug`}>
@@ -599,7 +604,7 @@ const DashboardTab = ({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className={`body-lg font-black ${t.textMain} whitespace-nowrap`}>
+                    <span className={`body-lg font-bold tabular-nums ${t.textMain} whitespace-nowrap`}>
                       {Math.round(Number(neatKcal) || 0).toLocaleString('id-ID')}{' '}
                       <span className={`caption font-normal ${t.textMuted}`}>kkal</span>
                     </span>
@@ -609,8 +614,8 @@ const DashboardTab = ({
                 {/* 3. EAT */}
                 <div className="py-3 flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="body-md font-bold text-teal-400 flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-teal-400 shrink-0"></span>
+                    <div className="body-md font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0"></span>
                       EAT (Olahraga & Latihan)
                     </div>
                     <p className={`caption ${t.textMuted} mt-0.5 leading-snug`}>
@@ -620,7 +625,7 @@ const DashboardTab = ({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className={`body-lg font-black ${t.textMain} whitespace-nowrap`}>
+                    <span className={`body-lg font-bold tabular-nums ${t.textMain} whitespace-nowrap`}>
                       {Math.round(Number(eatKcal) || 0).toLocaleString('id-ID')}{' '}
                       <span className={`caption font-normal ${t.textMuted}`}>kkal</span>
                     </span>
@@ -630,8 +635,8 @@ const DashboardTab = ({
                 {/* 4. TEF */}
                 <div className="py-3 flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="body-md font-bold text-emerald-400 flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    <div className="body-md font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                       TEF (Efek Termik Makanan)
                     </div>
                     {tefCalc.hasMacros ? (
@@ -647,7 +652,7 @@ const DashboardTab = ({
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    <span className={`body-lg font-black ${t.textMain} whitespace-nowrap`}>
+                    <span className={`body-lg font-bold tabular-nums ${t.textMain} whitespace-nowrap`}>
                       {Math.round(Number(tefCalc.total) || 0).toLocaleString('id-ID')}{' '}
                       <span className={`caption font-normal ${t.textMuted}`}>kkal</span>
                     </span>
@@ -658,7 +663,7 @@ const DashboardTab = ({
               {/* Kalkulasi Target Makan Hari Ini */}
               <div className={`p-4 rounded-2xl border ${t.border} ${t.bgSunken} space-y-2`}>
                 <div className="flex items-center justify-between">
-                  <span className={`caption font-bold uppercase tracking-wider ${t.textMuted}`}>
+                  <span className={`h3 ${t.textMuted}`}>
                     Kalkulasi Target Makan
                   </span>
                   <button
@@ -669,7 +674,7 @@ const DashboardTab = ({
                     Ubah Program
                   </button>
                 </div>
-                <div className="space-y-1.5 text-xs">
+                <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between">
                     <span className={t.textMuted}>{logymUser ? 'Kalori Dibakar Hari Ini' : 'TDEE Dasar (Istirahat)'}</span>
                     <span className={`font-bold tabular-nums ${t.textMain}`}>
@@ -683,18 +688,18 @@ const DashboardTab = ({
                     </span>
                   </div>
                   {isTargetFloored && (
-                    <p className="text-[11px] text-amber-500 font-semibold">
+                    <p className="caption text-amber-500 font-semibold">
                       * Dinaikkan ke batas aman minimum ({safeMinKcal.toLocaleString('id-ID')} kkal).
                     </p>
                   )}
                   <div className="pt-1.5 border-t border-black/10 dark:border-white/10 flex justify-between items-baseline">
                     <span className={`font-bold ${t.textMain}`}>Target Makan Hari Ini</span>
-                    <span className={`text-base font-black tabular-nums ${t.textAccent}`}>
+                    <span className={`text-base font-extrabold tabular-nums ${t.textAccent}`}>
                       {Math.round(targetKcal).toLocaleString('id-ID')} kkal
                     </span>
                   </div>
                   {displayKcal > 0 && burnedTotal > 0 && (
-                    <div className="pt-1 flex justify-between text-[11px]">
+                    <div className="pt-1 flex justify-between caption">
                       <span className={t.textMuted}>
                         Delta ({Math.round(displayKcal).toLocaleString('id-ID')} − {Math.round(burnedTotal).toLocaleString('id-ID')})
                       </span>

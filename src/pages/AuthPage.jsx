@@ -21,6 +21,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
   const [isFormExpanded, setIsFormExpanded] = useState(false);
 
   // --- DRAG STATE UNTUK BOTTOM SHEET ---
@@ -158,9 +159,10 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
         return;
     }
     setIsLoading(true);
+    setInfoMsg('');
     try {
         await sendPasswordResetEmail(auth, formData.email);
-        alert('Tautan reset password telah dikirim ke email Anda. Cek folder Inbox/Spam.');
+        setInfoMsg('Tautan reset kata sandi telah dikirim ke email Anda. Cek folder Inbox atau Spam.');
         setErrorMsg('');
     } catch (error) {
         console.error(error);
@@ -189,7 +191,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
           {/* Aksen cahaya hijau */}
           <div className="absolute inset-0 bg-gradient-to-t from-transparent via-transparent to-green-400/10 mix-blend-screen pointer-events-none" />
           {/* Transisi halus ke background app di bagian bawah */}
-          <div className={`absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent ${theme === 'dark' ? 'to-[#070a08]' : 'to-[#eef3fb]'} pointer-events-none`} />
+          <div className={`absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent ${theme === 'dark' ? 'to-[#070a08]' : 'to-[#f0f7f2]'} pointer-events-none`} />
 
           {/* Logo */}
           <div className="absolute top-0 left-0 right-0 p-6 flex items-center gap-2" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
@@ -203,7 +205,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
               }}
             />
             <div className="hidden items-center gap-2" style={{ display: 'none' }}>
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center shadow-glow">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center">
                 <Leaf size={18} strokeWidth={2.5} className="text-white" />
               </span>
               <span className="font-heading font-extrabold text-lg tracking-tight text-white drop-shadow-lg">
@@ -218,7 +220,7 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
       <div className="absolute inset-x-0 bottom-0 flex justify-center">
         <div
           ref={sheetRef}
-          className={`w-full max-w-md rounded-t-[2.5rem] ${theme === 'dark' ? 'bg-black/40 backdrop-blur-3xl' : 'bg-white/70 backdrop-blur-3xl'} border-x border-t ${t.border} shadow-glow-lg flex flex-col overflow-hidden ${dragY === null ? 'transition-transform duration-300 ease-out' : ''}`}
+          className={`w-full max-w-md rounded-t-[2.5rem] ${theme === 'dark' ? 'bg-black/50 backdrop-blur-2xl' : 'bg-white/85 backdrop-blur-2xl'} border-x border-t ${t.border} shadow-2xl flex flex-col overflow-hidden ${dragY === null ? 'transition-transform duration-300 ease-out' : ''}`}
           style={{ height: 'min(88vh, 700px)', transform: sheetTransform }}
         >
           {/* Header: area drag — tarik atau ketuk handle untuk buka/tutup */}
@@ -231,11 +233,11 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
             onPointerUp={handleSheetPointerUp}
             onPointerCancel={handleSheetPointerUp}
           >
-            <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-4" />
+            <div className="mx-auto w-10 h-1.5 rounded-full bg-black/15 dark:bg-white/20 mb-4" />
 
             <h1 className="h1 leading-tight mb-4">
               <span className={t.textMain}>{isLoginMode ? 'Masuk untuk' : 'Daftar untuk'}</span><br />
-              <span className={`bg-gradient-to-r ${t.gradientText} bg-clip-text text-transparent`}>Atur Pola Makanmu</span>
+              <span className={t.textAccent}>Atur Pola Makanmu</span>
             </h1>
 
             {/* Tombol ringkas: pencet untuk buka form */}
@@ -244,9 +246,9 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
                  <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => { playSoundEffect('click', soundEnabled); setIsFormExpanded(true); }}
-                    className={`flex-1 pl-6 pr-2 py-2 rounded-full bg-gradient-to-r ${t.gradientBg} text-white font-black body-lg flex items-center justify-between shadow-lg ${t.shadowAccent} active:scale-[0.98] transition-all`}
+                    className={`flex-1 min-h-[48px] pl-6 pr-2 py-2 rounded-full bg-gradient-to-r ${t.gradientBg} text-white font-bold body-lg flex items-center justify-between shadow-md active:scale-[0.98] transition-transform`}
                  >
-                    <span className="uppercase tracking-wide">{isLoginMode ? 'Masuk' : 'Daftar'}</span>
+                    <span>{isLoginMode ? 'Masuk' : 'Daftar'}</span>
                     <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                        <ArrowRight size={18} />
                     </span>
@@ -254,26 +256,31 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
                  <button
                     type="button"
                     onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => { playSoundEffect('click', soundEnabled); setIsLoginMode(!isLoginMode); setIsFormExpanded(true); setErrorMsg(''); }}
-                    className={`body-lg font-bold ${t.textMuted} hover:${t.textMain} transition-colors whitespace-nowrap`}
+                    onClick={() => { playSoundEffect('click', soundEnabled); setIsLoginMode(!isLoginMode); setIsFormExpanded(true); setErrorMsg(''); setInfoMsg(''); }}
+                    className={`min-h-[44px] body-lg font-bold ${t.textMuted} hover:${t.textMain} transition-colors whitespace-nowrap`}
                  >
-                    atau {isLoginMode ? 'Daftar' : 'Masuk'}
+                    {isLoginMode ? 'atau Daftar' : 'atau Masuk'}
                  </button>
               </div>
             )}
           </div>
 
           {/* Konten form: scrollable di dalam sheet, muncul penuh saat sheet ditarik naik */}
-          <div className="flex-1 overflow-y-auto px-6 sm:px-8 pb-10" style={{ paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))' }}>
-            {/* Kotak Pesan Error */}
+          <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-6 sm:px-8 pb-10" style={{ paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))' }}>
+            {/* Kotak Pesan Error / Info */}
             {errorMsg && (
                <div className="mb-6 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-500 body-md rounded-xl text-center animate-in fade-in">
                   {errorMsg}
                </div>
             )}
+            {infoMsg && (
+               <div className={`mb-6 p-3 ${t.bgAccentSoft} border ${t.borderAccentSoft} ${t.textAccent} body-md rounded-xl text-center animate-in fade-in`}>
+                  {infoMsg}
+               </div>
+            )}
 
-            <button onClick={handleGoogleLogin} disabled={isLoading} className={`w-full py-3.5 px-4 mb-6 rounded-2xl font-bold flex items-center justify-center transition-all border ${t.border} hover:${t.borderAccentSoft} ${t.btnBg} shadow-sm group disabled:opacity-50`}>
-               <svg className="w-5 h-5 mr-3 group-hover:scale-110 transition-transform" viewBox="0 0 24 24">
+            <button onClick={handleGoogleLogin} disabled={isLoading} className={`w-full min-h-[48px] py-3.5 px-4 mb-6 rounded-2xl font-bold flex items-center justify-center transition-colors border ${t.border} hover:${t.borderAccentSoft} ${t.btnBg} shadow-sm group disabled:opacity-50`}>
+               <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
@@ -284,7 +291,9 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
 
             <div className="flex items-center mb-6">
                 <div className={`flex-grow border-t border-dashed ${t.border}`}></div>
-                <span className={`px-4 text-[10px] font-black uppercase ${t.textMuted}`}>ATAU EMAIL</span>
+                <span className={`px-4 caption ${t.textMuted}`}>
+                  {isLoginMode ? 'Atau masuk dengan email' : 'Atau daftar dengan email'}
+                </span>
                 <div className={`flex-grow border-t border-dashed ${t.border}`}></div>
             </div>
 
@@ -298,32 +307,32 @@ const AuthPage = ({ t, theme, soundEnabled, onLogin }) => {
 
                <div className={`flex items-center ${t.inputBg} rounded-2xl px-4 py-3 border border-transparent focus-within:${t.borderAccentSoft} transition-colors`}>
                   <Mail size={20} className={t.textMuted} />
-                  <input type="email" placeholder="Email Address" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} required className={`ml-3 bg-transparent w-full outline-none ${t.textMain} font-medium`} disabled={isLoading}/>
+                  <input type="email" placeholder="Alamat Email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} required className={`ml-3 bg-transparent w-full outline-none ${t.textMain} font-medium`} disabled={isLoading}/>
                </div>
 
                <div className={`flex items-center ${t.inputBg} rounded-2xl px-4 py-3 border border-transparent focus-within:${t.borderAccentSoft} transition-colors`}>
                   <Lock size={20} className={t.textMuted} />
-                  <input type="password" placeholder="Password" autoComplete={isLoginMode ? "current-password" : "new-password"} value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} required className={`ml-3 bg-transparent w-full outline-none ${t.textMain} font-medium`} disabled={isLoading}/>
+                  <input type="password" placeholder="Kata Sandi" autoComplete={isLoginMode ? "current-password" : "new-password"} value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} required className={`ml-3 bg-transparent w-full outline-none ${t.textMain} font-medium`} disabled={isLoading}/>
                </div>
 
                {isLoginMode && (
                    <div className="flex justify-end">
-                       <button type="button" onClick={handleForgotPassword} disabled={isLoading} className={`body-md ${t.textMuted} hover:${t.textAccent} transition-colors`}>
-                           Lupa Password?
+                       <button type="button" onClick={handleForgotPassword} disabled={isLoading} className={`min-h-[42px] body-md ${t.textMuted} hover:${t.textAccent} transition-colors`}>
+                           Lupa kata sandi?
                        </button>
                    </div>
                )}
 
-               <button type="submit" disabled={isLoading} className={`w-full py-4 mt-2 rounded-2xl bg-gradient-to-r ${t.gradientBg} text-white font-black body-lg flex items-center justify-center shadow-lg ${t.shadowAccent} active:scale-[0.98] transition-all disabled:opacity-70`}>
-                  {isLoading ? <Loader2 size={24} className="animate-spin" /> : (isLoginMode ? 'Masuk Sekarang' : 'Buat Akun')}
+               <button type="submit" disabled={isLoading} className={`w-full min-h-[48px] py-4 mt-2 rounded-2xl bg-gradient-to-r ${t.gradientBg} text-white font-bold body-lg flex items-center justify-center shadow-md active:scale-[0.98] transition-transform disabled:opacity-70`}>
+                  {isLoading ? <Loader2 size={24} className="animate-spin" /> : (isLoginMode ? 'Masuk' : 'Daftar')}
                   {!isLoading && <ArrowRight size={20} className="ml-2"/>}
                </button>
             </form>
 
             <div className="mt-8 text-center">
-                <button type="button" onClick={() => { playSoundEffect('click', soundEnabled); setIsLoginMode(!isLoginMode); setErrorMsg(''); }} disabled={isLoading} className={`body-lg font-bold ${t.textMuted} hover:${t.textMain} transition-colors`}>
+                <button type="button" onClick={() => { playSoundEffect('click', soundEnabled); setIsLoginMode(!isLoginMode); setErrorMsg(''); setInfoMsg(''); }} disabled={isLoading} className={`min-h-[44px] body-lg font-bold ${t.textMuted} hover:${t.textMain} transition-colors`}>
                     {isLoginMode ? "Belum punya akun? " : "Sudah punya akun? "}
-                    <span className={t.textAccent}>{isLoginMode ? "Daftar Gratis" : "Masuk"}</span>
+                    <span className={t.textAccent}>{isLoginMode ? "Daftar" : "Masuk"}</span>
                 </button>
             </div>
           </div>

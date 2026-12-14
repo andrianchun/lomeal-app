@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   ChevronLeft, ChevronRight, CalendarDays, CalendarRange, Calendar,
   Activity, HeartPulse, Plus, X, Bell, BellOff, Clock, 
-  ChefHat, Box, Droplets, Droplet, Pill, Check, Sparkles, AlertCircle, Pencil, Utensils
+  ChefHat, Box, Droplets, Droplet, Pill, Check, AlertCircle, Pencil, Utensils
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -510,7 +510,7 @@ const HistoryTab = ({
   };
 
   // Jadwalkan porsi meal prep ke sesi makan
-  const useMealPrepForSession = (batch, sessionId) => {
+  const applyMealPrepToSession = (batch, sessionId) => {
     if (!batch || batch.remainingPortions <= 0) return;
     const recipeName = batch.name || batch.recipeName || 'Resep';
     const grams = batch.gramsPerPortion || (batch.initialPortions ? Math.round((batch.totalGrams || 0) / batch.initialPortions) : 200) || 200;
@@ -634,7 +634,7 @@ const HistoryTab = ({
         </h2>
         <div className="grid grid-cols-7 gap-1 mb-2 px-1 shrink-0">
           {DAY_NAMES_ID.map((day, i) => (
-            <div key={i} className="text-center text-[10px] font-bold uppercase text-zinc-500 tracking-wider">
+            <div key={i} className="text-center caption font-bold text-zinc-500">
               {day}
             </div>
           ))}
@@ -705,7 +705,7 @@ const HistoryTab = ({
                     const next = calendarMode === 'monthly' ? 'weekly' : 'monthly';
                     setCalendarMode(next);
                   }}
-                  className={`p-2 rounded-xl border ${t.border} ${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft} transition-colors`}
+                  className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl border ${t.border} ${t.btnBg} ${t.textMain} hover:${t.bgAccentSoft} transition-colors`}
                   title="Ganti Tampilan Bulanan / Mingguan"
                 >
                   {calendarMode === 'monthly' ? <CalendarDays size={18} /> : <CalendarRange size={18} />}
@@ -713,7 +713,7 @@ const HistoryTab = ({
 
                 <button
                   onClick={() => setShowHealthMode(!showHealthMode)}
-                  className={`p-2 rounded-xl border transition-all ${showHealthMode ? `${t.bgAccent} text-white border-transparent shadow-sm` : `${t.border} ${t.btnBg} ${t.textMuted} hover:${t.textAccent}`}`}
+                  className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl border transition-colors ${showHealthMode ? `${t.bgAccent} text-white border-transparent shadow-sm` : `${t.border} ${t.btnBg} ${t.textMuted} hover:${t.textAccent}`}`}
                   title="Tampilan Kesehatan (Obat, Suplemen, Air, Menstruasi)"
                 >
                   <HeartPulse size={18} />
@@ -741,7 +741,7 @@ const HistoryTab = ({
                       setCalendarDate(new Date());
                       if (calendarMode === 'monthly') scrollToMonth(new Date());
                     }}
-                    className={`text-[11px] font-bold px-3 py-1.5 rounded-full ${t.bgAccent} text-white hover:opacity-90 transition-opacity shadow-sm`}
+                    className={`min-h-[38px] caption font-bold px-3.5 py-1.5 rounded-full ${t.bgAccent} text-white hover:opacity-90 transition-opacity shadow-sm`}
                   >
                     Hari Ini
                   </button>
@@ -780,7 +780,7 @@ const HistoryTab = ({
               <div className="animate-in fade-in slide-in-from-top-2 duration-200 px-2">
                 <div className="grid grid-cols-7 gap-1 mb-1 px-1">
                   {DAY_NAMES_ID.map((day, i) => (
-                    <div key={i} className="text-center text-[10px] font-bold uppercase text-zinc-500 tracking-wider">
+                    <div key={i} className="text-center caption font-bold text-zinc-500">
                       {day}
                     </div>
                   ))}
@@ -981,7 +981,7 @@ const HistoryTab = ({
                                 </span>
                               </div>
                               {dayPlannedKcal > 0 && !isFuture && (
-                                <span className="text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
+                                <span className="caption font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
                                   +{Math.round(dayPlannedKcal)} kkal rencana
                                 </span>
                               )}
@@ -990,9 +990,9 @@ const HistoryTab = ({
                             {/* 3 Kotak Mini PKL */}
                             <div className="grid grid-cols-3 gap-2">
                               {[
-                                { key: 'protein', label: 'PROTEIN', color: 'bg-emerald-500', val: dayTotals.protein, tgt: dayTargets.protein },
-                                { key: 'carbs', label: 'KARBO', color: 'bg-amber-400', val: dayTotals.carbs, tgt: dayTargets.carbs },
-                                { key: 'fat', label: 'LEMAK', color: 'bg-rose-500', val: dayTotals.fat, tgt: dayTargets.fat }
+                                { key: 'protein', label: 'Protein', color: 'bg-emerald-500', val: dayTotals.protein, tgt: dayTargets.protein },
+                                { key: 'carbs', label: 'Karbo', color: 'bg-amber-400', val: dayTotals.carbs, tgt: dayTargets.carbs },
+                                { key: 'fat', label: 'Lemak', color: 'bg-rose-500', val: dayTotals.fat, tgt: dayTargets.fat }
                               ].map((m) => {
                                 const v = Math.round(m.val || 0);
                                 const tg = m.tgt ? Math.round(m.tgt) : null;
@@ -1000,12 +1000,12 @@ const HistoryTab = ({
 
                                 return (
                                   <div key={m.key} className={`p-2.5 rounded-xl border ${t.border} ${t.bgSunken} flex flex-col justify-between`}>
-                                    <p className="text-[9px] font-black uppercase tracking-wider text-neutral-400">{m.label}</p>
-                                    <p className={`text-sm font-black ${t.textMain} mt-0.5 tabular-nums`}>
-                                      {v}<span className="text-[10px] font-semibold text-neutral-400">{tg ? `/${tg}g` : 'g'}</span>
+                                    <p className={`caption font-bold ${t.textMuted}`}>{m.label}</p>
+                                    <p className={`text-sm font-bold ${t.textMain} mt-0.5 tabular-nums`}>
+                                      {v}<span className={`caption font-normal ${t.textMuted}`}>{tg ? `/${tg}g` : 'g'}</span>
                                     </p>
                                     <div className="w-full h-1 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden mt-1.5">
-                                      <div className={`h-full rounded-full ${m.color} transition-all duration-300`} style={{ width: `${pct}%` }} />
+                                      <div className={`h-full rounded-full ${m.color} transition-[width] duration-300`} style={{ width: `${pct}%` }} />
                                     </div>
                                   </div>
                                 );
@@ -1044,18 +1044,18 @@ const HistoryTab = ({
                             return (
                               <div key={s.id} className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-1.5`}>
                                 <div className="flex items-center justify-between pb-1">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
                                     <span className="text-sm font-bold">{s.emoji} {s.label}</span>
-                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${sessionStatus.color}`}>
+                                    <span className={`caption font-bold px-2.5 py-0.5 rounded-full ${sessionStatus.color}`}>
                                       {sessionStatus.label}
                                     </span>
                                   </div>
                                   <div className="text-right">
-                                    <span className={`text-xs font-black ${displaySessionKcal > 0 ? t.textMain : t.textMuted}`}>
+                                    <span className={`caption font-bold ${displaySessionKcal > 0 ? t.textMain : t.textMuted}`}>
                                       {Math.round(displaySessionKcal)} kkal
                                     </span>
                                     {!isFuture && eatenEntries.length > 0 && plannedEntries.length > 0 && (
-                                      <span className="text-[10px] text-amber-500 font-medium ml-1.5">
+                                      <span className="caption text-amber-500 font-medium ml-1.5">
                                         (+{Math.round(plannedKcal)} renc)
                                       </span>
                                     )}
@@ -1096,17 +1096,17 @@ const HistoryTab = ({
                                           )}
                                           {e.source === 'domus' && <Box size={13} className="text-sky-500 shrink-0" />}
                                           {isPlannedItem && !isFuture && (
-                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 shrink-0">
+                                            <span className="caption font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 shrink-0">
                                               Rencana
                                             </span>
                                           )}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0 text-right whitespace-nowrap">
-                                          <span className="text-xs font-medium text-neutral-400 tabular-nums">
+                                          <span className={`caption font-medium ${t.textMuted} tabular-nums`}>
                                             {qty} {unit}
                                           </span>
-                                          <span className={`text-xs font-black ${isPlannedItem && !isFuture ? 'text-amber-500/90' : t.textMain} tabular-nums min-w-[54px] text-right`}>
-                                            {Math.round(e.nutrition?.kcal || 0)} <span className="text-[10px] font-normal text-neutral-400">kkal</span>
+                                          <span className={`caption font-bold ${isPlannedItem && !isFuture ? 'text-amber-500/90' : t.textMain} tabular-nums min-w-[54px] text-right`}>
+                                            {Math.round(e.nutrition?.kcal || 0)} <span className={`caption font-normal ${t.textMuted}`}>kkal</span>
                                           </span>
                                           {isPlannedItem && (
                                             <button
@@ -1167,8 +1167,8 @@ const HistoryTab = ({
                       {/* 1. Obat */}
                       <div className={`p-4 rounded-2xl border ${t.border} ${t.bgCard} space-y-2.5`}>
                         <div className="flex items-center gap-2 mb-1">
-                          <Pill size={15} className="text-purple-500" />
-                          <span className={`text-xs font-bold uppercase tracking-wider ${t.textMain}`}>
+                          <Pill size={16} className={t.textAccent} />
+                          <span className={`h3 ${t.textMain}`}>
                             Konsumsi Obat
                           </span>
                         </div>
@@ -1191,10 +1191,10 @@ const HistoryTab = ({
                                     {isChecked && <Check size={13} strokeWidth={3} />}
                                   </span>
                                   <div className="flex-1 text-left min-w-0">
-                                    <p className={`text-xs font-bold truncate ${isChecked ? t.textMain : t.textMain}`}>
+                                    <p className={`text-sm font-bold truncate ${isChecked ? t.textMain : t.textMain}`}>
                                       {m.name}
                                     </p>
-                                    {m.signa && <p className={`text-[10px] ${t.textMuted}`}>{m.signa}</p>}
+                                    {m.signa && <p className={`caption ${t.textMuted}`}>{m.signa}</p>}
                                   </div>
                                 </button>
                               );
@@ -1290,7 +1290,7 @@ const HistoryTab = ({
                               <span className={`w-2.5 h-2.5 rounded-full ${dayData.menstruation ? 'bg-white' : 'bg-rose-500'}`} />
                               {dayData.menstruation ? 'Hari Menstruasi (Tercatat)' : 'Tandai Hari Menstruasi'}
                             </button>
-                            <p className={`text-[11px] ${t.textMuted} leading-relaxed text-center`}>
+                            <p className={`caption ${t.textMuted} leading-relaxed text-center`}>
                               Tandai hari saat periode menstruasi berlangsung untuk estimasi siklus di kalender.
                             </p>
                           </div>
@@ -1323,14 +1323,14 @@ const HistoryTab = ({
                   <ChefHat size={20} className="text-emerald-500" />
                   Stok Meal Prep
                 </h3>
-                <button onClick={() => setShowMealPrepModalDate(null)} className={`p-1.5 rounded-full bg-black/10 dark:bg-white/10 hover:opacity-80 transition-all`}>
-                  <X size={18} className={t.textMain} />
+                <button onClick={() => setShowMealPrepModalDate(null)} aria-label="Tutup" className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full bg-black/10 dark:bg-white/10 hover:opacity-80 transition-opacity">
+                  <X size={20} className={t.textMain} />
                 </button>
               </div>
 
               <div className="space-y-4 max-h-72 overflow-y-auto overscroll-contain touch-pan-y hide-scrollbar">
                 {availableBatches.length === 0 ? (
-                  <p className={`text-xs text-center py-4 ${t.textMuted}`}>Tidak ada stok meal prep tersisa.</p>
+                  <p className={`caption text-center py-4 ${t.textMuted}`}>Tidak ada stok meal prep tersisa.</p>
                 ) : (
                   availableBatches.map((batch, bIdx) => (
                     <div key={batch.id}>
@@ -1339,25 +1339,24 @@ const HistoryTab = ({
                         <p className={`text-sm font-bold ${t.textMain} leading-snug`}>
                           {batch.name || batch.recipeName || 'Resep'}
                         </p>
-                        <p className={`text-[11px] ${t.textMuted} mt-0.5`}>
+                        <p className={`caption ${t.textMuted} mt-0.5`}>
                           Sisa <span className="font-bold text-emerald-500">{batch.remainingPortions} porsi</span> · {Math.round(batch.perPortion?.kcal || 0)} kkal/porsi
                         </p>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {[
-                          { id: 'breakfast', label: 'Sarapan', icon: '🌅' },
-                          { id: 'lunch',     label: 'Siang',   icon: '☀️' },
-                          { id: 'dinner',    label: 'Malam',   icon: '🌙' },
+                          { id: 'breakfast', label: 'Sarapan' },
+                          { id: 'lunch',     label: 'Siang' },
+                          { id: 'dinner',    label: 'Malam' },
                         ].map((s) => (
                           <button
                             key={s.id}
                             onClick={() => {
-                              useMealPrepForSession(batch, s.id);
+                              applyMealPrepToSession(batch, s.id);
                               setShowMealPrepModalDate(null);
                             }}
-                            className={`py-2.5 px-2 rounded-2xl text-[11px] font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5 ${theme === 'dark' ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-500/15'}`}
+                            className={`min-h-[42px] py-2.5 px-2 rounded-2xl caption font-bold active:scale-95 transition-transform flex items-center justify-center ${theme === 'dark' ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-500/15'}`}
                           >
-                            <span>{s.icon}</span>
                             <span>{s.label}</span>
                           </button>
                         ))}

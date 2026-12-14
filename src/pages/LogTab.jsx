@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState, useEffect, useReducer } from 'react';
-import { Camera, Image, Mic, Send, Plus, GlassWater, Pencil, Loader2, X, RotateCw, ChevronRight, ChevronLeft, Check, Pill, Syringe, Tablets, Beaker, ShieldPlus, Coffee, CupSoda, Copy, Clock, Flame, Droplets, Target, Utensils, Search, Calendar, Edit2, Play, ChevronDown, Activity, AlignLeft, ChefHat, Box, Download, Calculator, Trash2, ArrowRightLeft, Database, CornerUpLeft, Sparkles } from 'lucide-react';
+import { Camera, Image, Mic, Send, Plus, GlassWater, Pencil, Loader2, X, RotateCw, ChevronRight, ChevronLeft, Check, Pill, Syringe, Tablets, Beaker, ShieldPlus, Coffee, CupSoda, Copy, Clock, Flame, Droplets, Target, Utensils, Search, Calendar, Edit2, Play, ChevronDown, Activity, AlignLeft, ChefHat, Box, Share2, Calculator, Trash2, ArrowRightLeft, Database, CornerUpLeft } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
+import { db } from '../firebase';
+import { doc, setDoc, increment } from 'firebase/firestore';
 import RingChart from '../components/RingChart';
 import { subscribeDomusItems, subscribeDomusLocations, deductDomusItemQuantity } from '../utils/domusSync';
 import NutritionChart from '../components/NutritionChart';
@@ -332,7 +334,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       saveProfilePatch({ [field]: (profile?.[field] || []).map(x => (x.id === entry.id ? { ...x, stock: next } : x)) });
       if (next === 0 && delta < 0) {
         requestShoppingListDomus(user.uid, entry.name, { qtyValue: entry.stock || 1, qtyUnit: 'butir', itemId: domusMatch?.id }).catch(console.error);
-        showToast(`${entry.name} habis — sudah masuk list belanja Domus 🛒`);
+        showToast(`${entry.name} habis — sudah masuk list belanja Domus`);
       }
     }
   };
@@ -468,8 +470,8 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     inputRef?.current?.click();
   };
 
-  // Unduh foto langsung tanpa kompresi ulang, mempertahankan kualitas maksimal aslinya.
-  const downloadPhoto = async (sessionId, photo) => {
+  // Bagikan foto via Web Share API atau salin ke clipboard (Anti-IDM, tanpa memicu unduhan browser).
+  const shareOrCopyPhoto = async (sessionId, photo) => {
     try {
       const targetUrl = photo?.originalUrl || photo?.url;
       if (!targetUrl) throw new Error('URL foto tidak ditemukan');
@@ -498,29 +500,73 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                 canvas.toBlob((b) => {
                   if (b) resolve(b);
                   else reject(new Error('Gagal mengonversi gambar'));
-                }, 'image/webp', 1.0); // Kualitas maksimal 100%
+                }, 'image/webp', 1.0);
               } catch (canvasErr) {
                 reject(canvasErr);
               }
             };
-            img.onerror = () => reject(new Error('Gagal memuat gambar untuk diunduh'));
+            img.onerror = () => reject(new Error('Gagal memuat gambar'));
             img.src = targetUrl;
           });
         }
       }
 
       const fileName = `lomeal-${selectedYmd || 'foto'}-${sessionId || 'makanan'}-${Date.now().toString().slice(-4)}.webp`;
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
-      showToast?.('Foto berhasil diunduh 📸');
+      if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+        try {
+          const file = new File([blob], fileName, { type: blob.type || 'image/webp' });
+          if (navigator.canShare?.({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'Foto Makanan LoMeal' });
+            showToast?.('Foto siap dibagikan');
+            return;
+          }
+        } catch (shareErr) {
+          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+          let pngBlob = blob;
+          if (blob.type !== 'image/png') {
+            pngBlob = await new Promise((resolve, reject) => {
+              const objUrl = URL.createObjectURL(blob);
+              const img = new window.Image();
+              img.onload = () => {
+                try {
+                  const canvas = document.createElement('canvas');
+                  canvas.width = img.naturalWidth || img.width;
+                  canvas.height = img.naturalHeight || img.height;
+                  canvas.getContext('2d').drawImage(img, 0, 0);
+                  canvas.toBlob((b) => {
+                    URL.revokeObjectURL(objUrl);
+                    if (b) resolve(b);
+                    else reject(new Error('Gagal mengonversi gambar ke PNG'));
+                  }, 'image/png');
+                } catch (err) {
+                  URL.revokeObjectURL(objUrl);
+                  reject(err);
+                }
+              };
+              img.onerror = () => {
+                URL.revokeObjectURL(objUrl);
+                reject(new Error('Gagal memuat gambar untuk disalin'));
+              };
+              img.src = objUrl;
+            });
+          }
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          showToast?.('Foto disalin ke clipboard');
+          return;
+        }
+      } catch (clipErr) {
+        console.warn('ClipboardItem image failed, falling back to URL:', clipErr);
+      }
+
+      await navigator.clipboard.writeText(targetUrl);
+      showToast?.('Tautan foto disalin ke clipboard');
     } catch (e) {
-      showAlert(`Gagal mengunduh foto: ${e.message}`);
+      showAlert(`Gagal membagikan foto: ${e.message}`);
     }
   };
 
@@ -785,7 +831,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     meals[sessionId] = meals[sessionId].map(x => x.id === e.id ? { ...x, isEaten: checked, planned: !checked } : x);
     persistDay({ ...day, meals });
     if (showToast) {
-      showToast(checked ? 'Menu ditandai telah dikonsumsi 🍽️' : 'Menu dikembalikan ke status rencana ⏳');
+      showToast(checked ? 'Menu ditandai telah dikonsumsi' : 'Menu dikembalikan ke status rencana');
     }
 
     // 2. Deduct Domus stock
@@ -974,17 +1020,11 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       // LOG SEARCH MISS ANONIMOUSLY (untuk trend catcher / kurasi)
       const safeText = text.trim().toLowerCase().substring(0, 100);
       if (safeText.length > 2) {
-         (async () => {
-            try {
-               const { doc, setDoc, increment } = await import('firebase/firestore');
-               const { db } = await import('../firebase');
-               await setDoc(doc(db, 'lomeal_search_misses', safeText.replace(/\//g, '_')), {
-                  query: safeText,
-                  count: increment(1),
-                  lastSearched: new Date().toISOString()
-               }, { merge: true });
-            } catch (e) {}
-         })();
+         setDoc(doc(db, 'lomeal_search_misses', safeText.replace(/\//g, '_')), {
+            query: safeText,
+            count: increment(1),
+            lastSearched: new Date().toISOString()
+         }, { merge: true }).catch(() => {});
       }
 
       const res = await parseFoodText(aiKey, text, controller.signal, customFoods);
@@ -1323,16 +1363,14 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           const actualKcal = Math.round(f.nutrition.kcal);
           if (Math.abs(expectedKcal - actualKcal) > 20) {
              const safeName = f.name.trim().toLowerCase().replace(/\//g, '_').substring(0, 100);
-             import('firebase/firestore').then(({ doc, setDoc, increment }) => {
-                setDoc(doc(import('../firebase').then(m => m.db), 'lomeal_correction_signals', safeName), {
-                   foodName: f.name,
-                   oldKcal: expectedKcal,
-                   newKcal: actualKcal,
-                   count: increment(1),
-                   reportedAt: new Date().toISOString(),
-                   type: 'correction'
-                }, { merge: true }).catch(() => {});
-             });
+             setDoc(doc(db, 'lomeal_correction_signals', safeName), {
+                foodName: f.name,
+                oldKcal: expectedKcal,
+                newKcal: actualKcal,
+                count: increment(1),
+                reportedAt: new Date().toISOString(),
+                type: 'correction'
+             }, { merge: true }).catch(() => {});
           }
        }
     });
@@ -1691,8 +1729,8 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
               <div className="flex items-center gap-2">
                 <span className={`caption ${t.textMuted}`}>Kalori</span>
                 {dietGoal && (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isCut ? 'bg-amber-500/20 text-amber-500' : isBulk ? 'bg-emerald-500/20 text-emerald-500' : 'bg-blue-500/20 text-blue-500'}`}>
-                    {isCut ? `Cut (${roundedDiff > 0 ? '+' : ''}${roundedDiff} kcal)` : isBulk ? `Bulk (${roundedDiff > 0 ? '+' : ''}${roundedDiff} kcal)` : 'Maintenance'}
+                  <span className={`caption font-bold px-2.5 py-0.5 rounded-full ${isCut ? 'bg-amber-500/20 text-amber-500' : isBulk ? 'bg-emerald-500/20 text-emerald-500' : 'bg-sky-500/20 text-sky-500'}`}>
+                    {isCut ? `Cutting (${roundedDiff > 0 ? '+' : ''}${roundedDiff} kkal)` : isBulk ? `Bulking (${roundedDiff > 0 ? '+' : ''}${roundedDiff} kkal)` : 'Maintenance'}
                   </span>
                 )}
               </div>
@@ -1832,7 +1870,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       </div>
 
       {!isToday && selectedYmd > todayYmd && (
-        <p className={`caption font-medium text-center mt-3 ${t.textMuted}`}>📅 Mode Meal Prep — kamu sedang merencanakan makanan untuk tanggal ini.</p>
+        <p className={`caption font-medium text-center mt-3 ${t.textMuted}`}>Mode Meal Prep — kamu sedang merencanakan makanan untuk tanggal ini.</p>
       )}
 
       {/* ===== WATER TRACKER (Mengambang di atas input bar) ===== */}
@@ -1843,12 +1881,12 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                  // sebelumnya border/padding cuma nempel pas rackExpanded, jadi border "muncul
                  // mendadak" (keliatan kayak outline) dan tinggi kontainer berubah pas toggle,
                  // bikin rak-nya geser ke atas/bawah gak perlu (posisi bottom fixed).
-                 className={`pointer-events-auto flex items-end justify-end gap-2 rounded-[32px] p-2 border transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                 className={`pointer-events-auto flex items-end justify-end gap-2 rounded-[32px] p-2 border transition-all duration-500 ${
                    rackExpanded
                      ? `backdrop-blur-xl shadow-2xl ${theme === 'dark' ? 'bg-black/20 border-white/10' : 'bg-white/40 border-black/5'}`
                      : 'backdrop-blur-none shadow-none bg-transparent border-transparent'
                  }`}
-                 style={{ width: rackExpanded ? '100%' : '90px' }}
+                 style={{ width: rackExpanded ? '100%' : '90px', transitionTimingFunction: 'cubic-bezier(0.23,1,0.32,1)' }}
              >
                  
                  {(medicines.length > 0 || drinkTemplates.length > 0) && (
@@ -1875,12 +1913,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                                 const medChecks = { ...(day.medChecks || {}), [med.id]: !isChecked };
                                 persistDay({ ...day, medChecks });
                                 consumeShelfStock('medicines', med, isChecked ? 1 : -1);
-                              }} className={`shrink-0 flex flex-col items-center justify-center w-14 h-14 rounded-2xl border shadow-md transition-all ${isChecked ? `${t.bgAccent} border-transparent text-white` : `${t.bgCard} ${t.border} ${t.textMuted}`}`}>
-                                {isChecked ? <Check size={18} className="mb-0.5" /> : <IconComp size={18} className={`mb-0.5 ${textClass}`} />}
-                                <span className="text-[8px] font-bold px-1 text-center line-clamp-2 leading-tight w-full whitespace-normal">{med.name}</span>
-                                {stockText && (
-                                  <span className={`text-[7px] font-bold ${curStock?.value === 0 || med.stock === 0 ? 'text-red-500' : 'opacity-60'}`}>sisa {stockText}</span>
-                                )}
+                              }} className={`shrink-0 flex flex-col items-center justify-center min-w-[72px] max-w-[110px] h-14 px-2.5 rounded-2xl border shadow-md transition-colors ${isChecked ? `${t.bgAccent} border-transparent text-white` : `${t.bgCard} ${t.border} ${t.textMuted}`}`}>
+                                {isChecked ? <Check size={16} className="mb-0.5" /> : <IconComp size={16} className={`mb-0.5 ${textClass}`} />}
+                                <span className="caption font-bold text-center truncate w-full">{med.name}</span>
                               </button>
                             );
                           })}
@@ -1914,12 +1949,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                                 persistDay({ ...day, meals, water: newWater });
                                 consumeShelfStock('drinkTemplates', drink, -1);
                                 showAlert(`${drink.name} (${drinkVol} mL) ditambahkan ke sesi Minuman!`);
-                              }} className={`shrink-0 flex flex-col items-center justify-center w-14 h-14 rounded-2xl border border-transparent shadow-md text-white active:scale-95 transition-all ${bgClass}`}>
-                                <IconComp size={18} className="mb-0.5" />
-                                <span className="text-[8px] font-bold px-1 text-center line-clamp-2 leading-tight w-full whitespace-normal">{drink.name}</span>
-                                {stockText && (
-                                  <span className={`text-[7px] font-bold ${curStock?.value === 0 || drink.stock === 0 ? 'text-red-300' : 'opacity-80'}`}>sisa {stockText}</span>
-                                )}
+                              }} className={`shrink-0 flex flex-col items-center justify-center min-w-[72px] max-w-[110px] h-14 px-2.5 rounded-2xl border border-transparent shadow-md text-white active:scale-95 transition-transform ${bgClass}`}>
+                                <IconComp size={16} className="mb-0.5" />
+                                <span className="caption font-bold text-center truncate w-full">{drink.name}</span>
                               </button>
                             );
                           })}
@@ -2348,7 +2380,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                           </div>
                           <select value={unit} onChange={(e) => {
                             applyGrams(f.grams, e.target.value);
-                          }} className={`bg-transparent text-[10px] font-bold outline-none text-center cursor-pointer ${t.textMuted}`}>
+                          }} className={`bg-transparent caption font-bold outline-none text-center cursor-pointer ${t.textMuted}`}>
                             {UNIT_OPTIONS.map(u => <option key={u} value={u} className={theme === 'dark' ? 'bg-[#0a1510]' : 'bg-white'}>{u}</option>)}
                           </select>
                         </div>
@@ -2358,8 +2390,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                 </div>
                 <div className="shrink-0 flex flex-col items-center gap-1">
                   <button onClick={() => setAiResult(r => ({ ...r, foods: r.foods.filter((_, j) => j !== i) }))}
-                    className={`p-2 rounded-xl text-red-400 ${t.bgSunken}`}><X size={16} /></button>
-                  {!aiResult.isOcr && !isGram && <span className={`text-[10px] ${t.textMuted}`}>≈{Math.round(f.grams)} g</span>}
+                    aria-label="Hapus"
+                    className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl text-rose-500 ${t.bgSunken}`}><X size={18} /></button>
+                  {!aiResult.isOcr && !isGram && <span className={`caption ${t.textMuted}`}>≈{Math.round(f.grams)} g</span>}
                 </div>
                 </div>
               );})}
@@ -2593,7 +2626,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                              </div>
                            ) : (
                              <div className="absolute top-3 right-3 flex items-center gap-2">
-                               <button onClick={() => downloadPhoto(detailSession, slide.photo)} className="p-2 rounded-full bg-black/40 text-white backdrop-blur-md active:scale-95" aria-label="Simpan ke HP" title="Simpan ke HP"><Download size={16} /></button>
+                               <button onClick={() => shareOrCopyPhoto(detailSession, slide.photo)} className="p-2 rounded-full bg-black/40 text-white backdrop-blur-md active:scale-95" aria-label="Bagikan atau salin foto" title="Bagikan atau salin foto"><Share2 size={16} /></button>
                                {isEditingItems && (
                                  <button onClick={() => setEditingPhotoObj({ sessionId: detailSession, photo: slide.photo })} className="p-2 rounded-full bg-black/40 text-white backdrop-blur-md active:scale-95" title="Potong / Edit foto" aria-label="Potong foto"><Edit2 size={16} /></button>
                                )}
@@ -2650,15 +2683,15 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                                     <span className={`text-2xl font-black tabular-nums ${t.textMain}`}>{kcal}</span>
                                     <span className={`text-xs font-semibold ${t.textMuted}`}>kkal</span>
                                   </div>
-                                  <div className="flex items-center gap-3 text-xs font-bold tabular-nums">
+                                  <div className="flex items-center gap-3 text-sm font-bold tabular-nums">
                                     <span className="flex items-center gap-1 text-green-500">
-                                      <span className="text-[10px] uppercase font-semibold text-green-500/70">P</span> {p}g
+                                      <span className="caption font-semibold text-green-500/70">P</span> {p}g
                                     </span>
                                     <span className="flex items-center gap-1 text-amber-500">
-                                      <span className="text-[10px] uppercase font-semibold text-amber-500/70">K</span> {c}g
+                                      <span className="caption font-semibold text-amber-500/70">K</span> {c}g
                                     </span>
                                     <span className="flex items-center gap-1 text-red-400">
-                                      <span className="text-[10px] uppercase font-semibold text-red-400/70">L</span> {f}g
+                                      <span className="caption font-semibold text-red-400/70">L</span> {f}g
                                     </span>
                                   </div>
                                 </div>
@@ -3055,9 +3088,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
               <div className="flex items-center justify-between mb-2">
                 <p className={`caption font-bold ${t.textMain}`}>Pilih Menu (Sesi {activeSessions.find(s => s.id === copySourceSession)?.label}):</p>
                 {copySelectedItems.length === (day.meals?.[copySourceSession]?.length || 0) ? (
-                  <button onClick={() => setCopySelectedItems([])} className={`text-[11px] font-bold ${t.textMuted}`}>Hapus Semua</button>
+                  <button onClick={() => setCopySelectedItems([])} className={`caption font-bold ${t.textMuted}`}>Hapus Semua</button>
                 ) : (
-                  <button onClick={() => setCopySelectedItems(day.meals?.[copySourceSession]?.map(e => e.id) || [])} className={`text-[11px] font-bold ${t.textAccent}`}>Pilih Semua</button>
+                  <button onClick={() => setCopySelectedItems(day.meals?.[copySourceSession]?.map(e => e.id) || [])} className={`caption font-bold ${t.textAccent}`}>Pilih Semua</button>
                 )}
               </div>
               <div className={`space-y-1 p-2 rounded-2xl border ${t.border} ${t.bgSunken} max-h-[25vh] overflow-y-auto`}>
@@ -3397,13 +3430,13 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        downloadPhoto(detailSession, photo);
+                        shareOrCopyPhoto(detailSession, photo);
                       }}
-                      className="p-2.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white active:scale-95 transition-all shadow-lg cursor-pointer"
-                      title="Unduh foto"
-                      aria-label="Unduh foto"
+                      className="p-2.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white active:scale-95 transition-colors shadow-lg cursor-pointer"
+                      title="Bagikan atau salin foto"
+                      aria-label="Bagikan atau salin foto"
                     >
-                      <Download size={18} />
+                      <Share2 size={18} />
                     </button>
                   </div>
                 </div>

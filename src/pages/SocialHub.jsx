@@ -67,7 +67,7 @@ const SocialHub = ({ t, theme, logymUser, profile, daysMap, saveProfilePatch, on
               className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-2xl transition-colors ${active ? `${t.bgAccentSoft} ${t.textAccent}` : t.textMuted}`}
             >
               <Icon size={18} />
-              <span className="text-[10px] font-bold uppercase tracking-wide">{tb.label}</span>
+              <span className="caption font-bold">{tb.label}</span>
             </button>
           );
         })}

@@ -17,6 +17,7 @@ import { itemStock, formatStock } from '../utils/stockConverter';
 import ImageCropperModal from '../components/ImageCropperModal';
 import AttachmentMenu from '../components/AttachmentMenu';
 import useBackClose from '../hooks/useBackClose';
+import { centerOnClick } from '../utils/stripCenter';
 
 const SHELF_ICONS = { Beaker, Coffee, CupSoda, GlassWater, Pill, Syringe, Tablets, ShieldPlus };
 const SHELF_COLORS = [
@@ -25,12 +26,6 @@ const SHELF_COLORS = [
   { id: 'orange', bg: 'bg-orange-500' }, { id: 'amber', bg: 'bg-amber-600' }, { id: 'emerald', bg: 'bg-emerald-500' },
   { id: 'zinc', bg: 'bg-zinc-600' },
 ];
-
-// Badge angka kecil di samping label tab — bukan "(123)" yang bikin labelnya kepanjangan.
-const CountBadge = ({ n, active }) => (
-  <span className={`ml-1.5 px-1.5 py-px rounded-full text-[10px] font-black tabular-nums ${
-    active ? 'bg-white/25 text-white' : 'bg-black/10 dark:bg-white/10'}`}>{n}</span>
-);
 
 const NUTRIENT_FIELDS = NUTRIENTS.filter(n => n.key !== 'kcal').map(n => [n.key, `${n.label} (${n.unit})`]);
 const EXTRA_NUTRIENT_FIELDS = NUTRIENTS.filter(n => !n.macro).map(n => [n.key, `${n.label} (${n.unit})`]);
@@ -92,7 +87,7 @@ const UnifiedFoodCard = ({ f, t, favoriteFoods, toggleFavorite, setDetail, openE
       <div className="flex-1 text-left flex flex-col justify-center pr-3 min-w-0 relative z-10">
         <div className={`body-md font-bold ${t.textMain} line-clamp-2 leading-tight`}>{f.name}</div>
         
-        <div className={`text-[10px] mt-1.5 ${t.textMuted} flex flex-wrap gap-x-2 gap-y-1 items-center`}>
+        <div className={`caption mt-1.5 ${t.textMuted} flex flex-wrap gap-x-2 gap-y-1 items-center`}>
           <span className={`font-bold ${t.textMain}`}>{Math.round(f.nutrition.kcal * f.portion.grams / 100)} kkal</span>
           <span className="opacity-40">•</span>
           <span>P {Math.round(f.nutrition.protein * f.portion.grams / 100)}g</span>
@@ -101,26 +96,27 @@ const UnifiedFoodCard = ({ f, t, favoriteFoods, toggleFavorite, setDetail, openE
         </div>
 
         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-          {f.isCustom && <span className={`px-1.5 py-0.5 rounded text-[8px] ${t.bgAccentSoft} ${t.textAccent} uppercase tracking-widest font-bold`}>Custom</span>}
+          {f.isCustom && <span className={`px-2 py-0.5 rounded-md caption ${t.bgAccentSoft} ${t.textAccent} font-semibold`}>Kustom</span>}
           {domusMatch && (
-            <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] bg-orange-500/10 text-orange-500 uppercase tracking-widest font-bold`}>
-              <Home size={8} /> {formatStock(itemStock(domusMatch)) || 'ada'}
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-md caption bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold">
+              <Home size={14} /> {formatStock(itemStock(domusMatch)) || 'ada'}
             </span>
           )}
-          {highestMicroStr && <span className={`text-[9px] ${t.textMuted} italic`}>{highestMicroStr}</span>}
+          {highestMicroStr && <span className={`caption ${t.textMuted}`}>{highestMicroStr}</span>}
         </div>
       </div>
 
       {/* Buttons Layer (Right Side) */}
       <div className="shrink-0 flex flex-col items-center gap-1.5 relative z-10 pl-2">
         <button onClick={(e) => { e.stopPropagation(); toggleFavorite(f.id); }} 
-                className={`w-10 h-10 flex items-center justify-center rounded-2xl transition-all ${isFavorite ? 'bg-rose-500/20 text-rose-500 shadow-[0_4px_12px_rgba(244,63,94,0.15)] backdrop-blur-md border border-rose-500/30' : 'bg-white/5 backdrop-blur-md border border-white/10 text-white/70 hover:bg-white/10 hover:text-white'}`} aria-label="Favoritkan">
+                className={`min-w-[42px] min-h-[42px] flex items-center justify-center rounded-2xl transition-colors border ${isFavorite ? 'bg-rose-500/15 text-rose-500 border-rose-500/30' : `${t.btnBg} ${t.border} ${t.textMuted} hover:${t.textMain}`}`} aria-label="Favoritkan">
           <Heart size={18} fill={isFavorite ? "currentColor" : "none"} />
         </button>
         {f.isCustom && openEditForm && (
           <button onClick={(e) => { e.stopPropagation(); openEditForm(f); }} 
-                  className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-white/70 hover:bg-white/10 hover:text-white">
-            <Pencil size={16} />
+                  aria-label="Edit"
+                  className={`min-w-[42px] min-h-[42px] flex items-center justify-center rounded-2xl border ${t.border} ${t.btnBg} ${t.textMuted} hover:${t.textMain} transition-colors`}>
+            <Pencil size={18} />
           </button>
         )}
       </div>
@@ -480,7 +476,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
         <div className="flex-1 overflow-y-auto space-y-3 pb-6 hide-scrollbar -mx-4 px-4">
           <div className="flex gap-3">
              <div onClick={() => editGalleryRef.current?.click()} className={`w-20 h-20 shrink-0 rounded-2xl border-2 border-dashed ${t.border} flex flex-col items-center justify-center ${t.textMuted} cursor-pointer overflow-hidden relative`}>
-                {form.image ? <img src={form.image} className="w-full h-full object-cover absolute inset-0" /> : <><Camera size={20} className="mb-1" /><span className="text-[10px] font-bold">Foto</span></>}
+                {form.image ? <img src={form.image} className="w-full h-full object-cover absolute inset-0" /> : <><Camera size={20} className="mb-1" /><span className="caption font-bold">Foto</span></>}
              </div>
              <div className="flex-1 flex flex-col justify-center">
                 <input className={inputCls} placeholder="Nama bahan" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
@@ -491,7 +487,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
           <div className="mb-2">
             <p className={`caption font-medium mb-0.5 ${t.textMuted}`}>Jenis Makanan</p>
             <div className={`flex rounded-xl p-1 border ${t.border} ${t.inputBg}`}>
-              <button type="button" onClick={() => setForm(f => ({ ...f, type: 'raw_ingredient' }))} className={`flex-1 py-1.5 rounded-lg caption font-bold ${form.type !== 'ready_to_eat' ? `${t.bgCard} shadow-sm text-white` : t.textMuted}`}>Bahan Mentah</button>
+              <button type="button" onClick={() => setForm(f => ({ ...f, type: 'raw_ingredient' }))} className={`flex-1 py-1.5 rounded-lg caption font-bold ${form.type !== 'ready_to_eat' ? `${t.bgCard} shadow-sm ${t.textMain}` : t.textMuted}`}>Bahan Mentah</button>
               <button type="button" onClick={() => setForm(f => ({ ...f, type: 'ready_to_eat' }))} className={`flex-1 py-1.5 rounded-lg caption font-bold ${form.type === 'ready_to_eat' ? `${t.bgCard} shadow-sm text-white` : t.textMuted}`}>Siap Santap</button>
             </div>
           </div>
@@ -548,7 +544,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
             </div>
           </details>
         </div>
-        <button disabled={!form.name} onClick={saveForm} className={`w-full py-3 shrink-0 rounded-2xl ${t.bgAccent} body-lg shadow-glow disabled:opacity-40`}>
+        <button disabled={!form.name} onClick={saveForm} className={`w-full min-h-[48px] py-3 shrink-0 rounded-2xl ${t.bgAccent} body-lg disabled:opacity-40`}>
           Simpan
         </button>
       </div>
@@ -559,19 +555,19 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
     return (
       <div className="p-4 pb-24 h-full flex flex-col">
         <div className="flex items-center gap-2 mb-4 shrink-0">
-          <button onClick={() => setDetail(null)} className={`p-2 rounded-xl ${t.btnBg}`}><ChevronLeft size={16} className={t.textMuted} /></button>
+          <button onClick={() => setDetail(null)} aria-label="Kembali" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl ${t.btnBg}`}><ChevronLeft size={18} className={t.textMuted} /></button>
           <h2 className={`h2 ${t.textMain} line-clamp-2 flex-1`}>{detail.name}</h2>
-          <button onClick={() => toggleFavorite(detail.id)} className={`p-2 rounded-xl ${t.btnBg} shrink-0`} aria-label="Favoritkan">
+          <button onClick={() => toggleFavorite(detail.id)} className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-xl ${t.btnBg} shrink-0`} aria-label="Favoritkan">
             <Heart size={18} fill={favoriteFoods.includes(detail.id) ? "currentColor" : "none"} className={favoriteFoods.includes(detail.id) ? 'text-rose-500' : t.textMuted} />
           </button>
         </div>
         
         <div className="flex-1 overflow-y-auto hide-scrollbar -mx-4 px-4 space-y-4">
           <div className="flex items-center justify-between">
-            <p className={`caption font-medium ${t.textMuted}`}>Sumber: {detail.source || 'Custom'}</p>
+            <p className={`caption font-medium ${t.textMuted}`}>Sumber: {detail.source || 'Kustom'}</p>
             {(!detail.isCustom && detail.source !== 'TKPI') && (
-               <button onClick={() => reportData(detail)} className="flex items-center gap-1 text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-md active:scale-95 transition-transform">
-                 <AlertTriangle size={12} /> Laporkan Data
+               <button onClick={() => reportData(detail)} className="min-h-[38px] flex items-center gap-1.5 caption font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-3 py-1 rounded-lg active:scale-95 transition-transform">
+                 <AlertTriangle size={14} /> Laporkan Data
                </button>
             )}
           </div>
@@ -678,8 +674,8 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
         <div className={`absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: shelfTab === 'suplemen' ? 'translateX(0)' : 'translateX(100%)', left: '6px' }}></div>
         {[['suplemen', 'Suplemen'], ['obat', 'Obat']].map(([id, label]) => (
           <button key={id} onClick={() => { setShelfTab(id); playSoundEffect('click', soundEnabled); }}
-            className={`flex-1 flex items-center justify-center py-2.5 rounded-full relative z-10 body-md font-black transition-colors duration-300 ${shelfTab === id ? 'text-white' : t.textMuted}`}>
-            {label} <CountBadge n={id === 'suplemen' ? drinkTemplates.length : medicines.length} active={shelfTab === id} />
+            className={`flex-1 min-h-[42px] flex items-center justify-center py-2 rounded-full relative z-10 body-md font-bold transition-colors duration-300 ${shelfTab === id ? 'text-white' : t.textMuted}`}>
+            {label}
           </button>
         ))}
       </div>
@@ -713,7 +709,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
                   <div className="flex items-center gap-1.5">
                     <p className={`body-md font-bold truncate ${t.textMain}`}>{item.name}</p>
                     {domusMatch && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
+                      <span className="px-2 py-0.5 rounded-md caption font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
                         Domus
                       </span>
                     )}
@@ -731,7 +727,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
                 shelfTab === 'suplemen'
                   ? saveProfilePatch({ drinkTemplates: drinkTemplates.filter(x => x.id !== item.id) })
                   : saveProfilePatch({ medicines: medicines.filter(x => x.id !== item.id) });
-              }} className="p-2 text-red-400 shrink-0"><X size={15} /></button>
+              }} aria-label="Hapus" className="min-w-[42px] min-h-[42px] inline-flex items-center justify-center text-rose-500 shrink-0"><X size={18} /></button>
             </div>
           );
         })}
@@ -741,37 +737,37 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
         <div className={`absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] rounded-full transition-transform duration-300 ease-out ${t.bgAccent} shadow-sm`} style={{ transform: viewMode === 'all' ? 'translateX(0)' : 'translateX(100%)', left: '6px' }}></div>
         <button
           onClick={() => { setViewMode('all'); playSoundEffect('click', soundEnabled); }}
-          className={`flex-1 flex items-center justify-center py-2.5 rounded-full relative z-10 body-md font-black transition-colors duration-300 ${
+          className={`flex-1 min-h-[42px] flex items-center justify-center py-2 rounded-full relative z-10 body-md font-bold transition-colors duration-300 ${
             viewMode === 'all' ? 'text-white' : t.textMuted
           }`}
         >
-          Semua <CountBadge n={dbCount} active={viewMode === 'all'} />
+          Semua
         </button>
         <button
           onClick={() => { setViewMode('custom'); playSoundEffect('click', soundEnabled); }}
-          className={`flex-1 flex items-center justify-center py-2.5 rounded-full relative z-10 body-md font-black transition-colors duration-300 ${
+          className={`flex-1 min-h-[42px] flex items-center justify-center py-2 rounded-full relative z-10 body-md font-bold transition-colors duration-300 ${
             viewMode === 'custom' ? 'text-white' : t.textMuted
           }`}
         >
-          Custom <CountBadge n={customFoods.length} active={viewMode === 'custom'} />
+          Kustom
         </button>
       </div>
 
       <div className="flex gap-2 items-center mb-3 shrink-0">
-        <div className={`flex-1 flex items-center gap-2 px-3 py-3 rounded-xl border ${t.border} ${t.inputBg} focus-within:ring-2 focus-within:${t.ringAccent} transition-all`}>
-          <Search size={16} className={t.textMuted} />
+        <div className={`flex-1 flex items-center gap-2 px-3 py-3 rounded-xl border ${t.border} ${t.inputBg} focus-within:ring-2 focus-within:${t.ringAccent} transition-colors`}>
+          <Search size={18} className={t.textMuted} />
           <input 
             value={term} 
             onChange={(e) => setTerm(e.target.value)} 
             placeholder="Cari"
             className={`flex-1 bg-transparent outline-none body-md ${t.textMain}`} 
           />
-          {term && <button onClick={() => setTerm('')}><X size={16} className={t.textMuted} /></button>}
+          {term && <button onClick={() => setTerm('')} aria-label="Hapus pencarian" className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center"><X size={16} className={t.textMuted} /></button>}
         </div>
 
         <button
           onClick={() => { setShowFavoritesOnly(!showFavoritesOnly); playSoundEffect('click', soundEnabled); }}
-          className={`p-3 rounded-xl transition-all border ${t.border} ${
+          className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl transition-colors border ${t.border} ${
             showFavoritesOnly
               ? `bg-rose-500 border-rose-500 text-white shadow-sm`
               : `${t.inputBg} ${t.textMuted}`
@@ -783,7 +779,8 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
 
         <button
           onClick={() => { setShowFilters(!showFilters); playSoundEffect('click', soundEnabled); }}
-          className={`p-3 rounded-xl transition-all border ${t.border} ${
+          aria-label="Filter & urutkan"
+          className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl transition-colors border ${t.border} ${
             showFilters || macroFilter.length > 0
               ? `${t.bgAccent} border-transparent text-white shadow-sm`
               : `${t.inputBg} ${t.textMuted}`
@@ -796,8 +793,8 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
       {showFilters && (
         <div className={`p-3 rounded-xl border ${t.border} ${t.bgCard} space-y-3 mb-3 shrink-0 animate-in fade-in duration-200 relative z-50`}>
           <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black uppercase tracking-wider ${t.textMuted} shrink-0`}>Fokus Nutrisi</span>
-            <div className="flex gap-1.5 overflow-x-auto hide-scrollbar -mx-1 px-1 no-swipe">
+            <span className={`caption font-bold ${t.textMuted} shrink-0`}>Fokus Nutrisi</span>
+            <div onClick={centerOnClick} className="flex gap-1.5 overflow-x-auto hide-scrollbar -mx-1 px-1 no-swipe">
               {MACRO_FILTERS.map((c) => {
                 const isActive = macroFilter.includes(c.id);
                 return (
@@ -808,7 +805,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
                       else setMacroFilter(prev => [...prev, c.id]);
                       playSoundEffect('click', soundEnabled);
                     }}
-                    className={`shrink-0 px-3 py-1 rounded-lg border caption font-bold transition-all ${isActive ? `${t.bgAccentSoft} ${t.borderAccentSoft} ${t.textAccent}` : `${t.bgCard} ${t.border} ${t.textMuted}`}`}>
+                    className={`shrink-0 min-h-[42px] px-3.5 py-1.5 rounded-xl border caption font-bold transition-colors ${isActive ? `${t.bgAccentSoft} ${t.borderAccentSoft} ${t.textAccent}` : `${t.bgCard} ${t.border} ${t.textMuted}`}`}>
                     {c.label}
                   </button>
                 );
@@ -822,7 +819,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
           )}
           <div className={`flex items-center justify-between pt-3 border-t ${t.border}`}>
             <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-black uppercase tracking-wider ${t.textMuted}`}>Urutkan</span>
+              <span className={`caption font-bold ${t.textMuted}`}>Urutkan</span>
               <div className="relative">
                 <div 
                   onClick={() => setShowSortMenu(!showSortMenu)}
@@ -853,8 +850,8 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
 
       {viewMode === 'custom' && (
         <div className="flex gap-2 mb-3 shrink-0">
-          <button onClick={() => { openNewForm(); playSoundEffect('click', soundEnabled); }} className={`flex-1 flex items-center justify-center gap-1.5 py-3 rounded-2xl ${t.bgAccent} body-md shadow-glow`}>
-            <Plus size={16} /> Tambah Manual
+          <button onClick={() => { openNewForm(); playSoundEffect('click', soundEnabled); }} className={`flex-1 min-h-[48px] flex items-center justify-center gap-1.5 py-3 rounded-2xl ${t.bgAccent} body-md shadow-sm`}>
+            <Plus size={18} /> Tambah Manual
           </button>
           {duplicateNames > 0 && (
             <button onClick={cleanDuplicates} className={`shrink-0 px-3 h-[48px] rounded-2xl border ${t.border} ${t.btnBg} ${t.textMain} caption font-bold flex items-center gap-1.5`}>
@@ -913,7 +910,7 @@ const FoodDbTab = ({ t, customFoods = [], saveCustomFoodsFn, aiKey, showAlert, s
               <Database size={40} className={`mb-3 ${t.textMuted}`} />
               <p className={`body-md text-center ${t.textMuted}`}>Tidak ada hasil yang ditemukan.</p>
               {viewMode === 'all' && term.length > 0 && (
-                <p className={`caption text-center mt-2 ${t.textAccent}`}>Belum ada di database? Tambahkan manual atau scan label kemasannya di tab Custom.</p>
+                <p className={`caption text-center mt-2 ${t.textAccent}`}>Belum ada di database? Tambahkan manual atau scan label kemasannya di tab Kustom.</p>
               )}
             </div>
           )}

@@ -8,8 +8,10 @@ import { getSharedDietSteps, SharedDietStepRenderer, isValidAge, CONSENT_VERSION
 import { hcAvailable, hcRequestPermissions } from '../utils/healthConnect';
 import { fetchDomusItems } from '../utils/domusSync';
 import { auth } from '../firebase';
+import useDialog from '../hooks/useDialog';
 
 const OnboardingFlow = ({ t, theme, logymUser, onComplete }) => {
+  const { dialog, showAlert } = useDialog();
   const [step, setStep] = useState(0);
   const isDark = theme === 'dark';
 
@@ -143,19 +145,19 @@ const OnboardingFlow = ({ t, theme, logymUser, onComplete }) => {
     try {
       const isAvail = await hcAvailable();
       if (!isAvail) {
-        alert('Health Connect belum tersedia atau belum di-install di perangkat ini.');
+        await showAlert('Health Connect belum tersedia atau belum di-install di perangkat ini.');
         return;
       }
       await hcRequestPermissions();
-      alert('Berhasil terhubung ke Health Connect!');
+      await showAlert('Berhasil terhubung ke Health Connect!');
     } catch (e) {
-      alert('Gagal menghubungkan ke Health Connect: ' + e.message);
+      await showAlert('Gagal menghubungkan ke Health Connect: ' + e.message);
       console.error(e);
     }
   };
 
   const handleAppleHealth = () => {
-    alert('Apple Health segera hadir di versi iOS!');
+    showAlert('Apple Health segera hadir di versi iOS!');
   };
 
   return (
@@ -194,13 +196,14 @@ const OnboardingFlow = ({ t, theme, logymUser, onComplete }) => {
             return (
               <div
                 key={s.key}
-                className={`absolute inset-0 flex flex-col justify-center transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] p-6 sm:p-8 rounded-[2.5rem] border ${isDark ? 'border-white/10 bg-white/[0.045]' : 'border-black/5 bg-white/80'} backdrop-blur-2xl shadow-2xl overflow-hidden`}
+                className={`absolute inset-0 flex flex-col justify-center transition-all duration-500 p-6 sm:p-8 rounded-[2.5rem] border ${isDark ? 'border-white/10 bg-white/[0.045]' : 'border-black/5 bg-white/80'} backdrop-blur-2xl shadow-2xl overflow-hidden`}
                 style={{
                   zIndex: 50 - idx,
                   transform: isPast ? 'translateX(-100%) scale(0.9) rotate(-5deg)' : `translateX(${offset * 24}px) translateY(${offset * 4}px) scale(${1 - offset * 0.05})`,
                   opacity: isPast ? 0 : 1 - offset * 0.3,
                   pointerEvents: idx === step ? 'auto' : 'none',
                   visibility: isPast && offset < -1 ? 'hidden' : 'visible',
+                  transitionTimingFunction: 'cubic-bezier(0.23,1,0.32,1)',
                 }}
               >
                 <div className="flex flex-col items-center text-center mb-5 shrink-0">
@@ -240,6 +243,7 @@ const OnboardingFlow = ({ t, theme, logymUser, onComplete }) => {
         </div>
       </div>
       </div>
+      {dialog}
     </div>
   );
 };

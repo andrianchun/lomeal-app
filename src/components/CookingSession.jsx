@@ -89,9 +89,9 @@ const CookingSession = ({ t, theme, user, recipe, servings, domusLocations, soun
       <div className="max-w-2xl mx-auto px-4 pt-safe pb-32 space-y-3">
 
         {/* BANNER SELAMAT */}
-        <div className={`relative rounded-3xl overflow-hidden p-5 text-white bg-gradient-to-br ${t.gradientBg} shadow-glow-lg anim-rise`}>
+        <div className={`relative rounded-3xl overflow-hidden p-5 text-white bg-gradient-to-br ${t.gradientBg} shadow-lg anim-rise`}>
           <ChefHat size={80} className="absolute -right-4 -bottom-4 opacity-15" />
-          <p className="caption font-medium opacity-90">Masakan selesai 🎉</p>
+          <p className="caption font-medium opacity-90">Masakan selesai</p>
           <h1 className="h1 mt-1">{recipe.name}</h1>
           <p className="caption font-medium opacity-90 mt-2">
             {servings} porsi · {Math.round((recipe.perPortion?.kcal || 0) * servings)} kkal total · {doneCount}/{totalSteps || '—'} langkah beres

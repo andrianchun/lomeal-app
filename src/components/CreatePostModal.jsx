@@ -1,7 +1,7 @@
 // src/components/CreatePostModal.jsx — port dari lyfit.app/src/components/CreatePostModal.jsx,
 // dipangkas: tanpa mode 'template' (Lyfit-only, ProgramCard) — Lomeal pakai postDataOverrides
 // {type:'recipe', recipeName, recipeData} dari RecipesTab (lihat App.jsx#shareRecipe).
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { X, ImagePlus, Loader2 } from 'lucide-react';
 import { uploadImageToFirebase } from '../utils/storageLogym';
 import { createCommunityPost } from '../utils/communityApi';
@@ -16,6 +16,11 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
   const [isUploading, setIsUploading] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState(null);
   const fileInputRef = useRef(null);
+
+  const previewUrls = useMemo(() => images.map((file) => URL.createObjectURL(file)), [images]);
+  useEffect(() => () => {
+    previewUrls.forEach((u) => URL.revokeObjectURL(u));
+  }, [previewUrls]);
 
   const isDark = theme === 'dark';
   const { dialog, showAlert } = useDialog(isDark);
@@ -130,7 +135,7 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
                 {postDataOverrides.originalUserPhoto ? (
                   <img src={postDataOverrides.originalUserPhoto} alt="avatar" className="w-6 h-6 rounded-full object-cover" />
                 ) : (
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${t?.btnBg || 'bg-white/10 text-white'}`}>
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center caption font-bold ${t?.btnBg || 'bg-white/10 text-white'}`}>
                     {postDataOverrides.originalUserName?.charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -151,11 +156,11 @@ export default function CreatePostModal({ user, onClose, theme, t, initialFiles 
                   onDrop={(e) => handleDrop(e, i)}
                   className={`relative w-32 h-44 shrink-0 snap-center rounded-2xl overflow-hidden bg-black/5 border border-white/10 cursor-grab active:cursor-grabbing shadow-md transition-transform ${draggedIndex === i ? 'opacity-50 scale-95' : ''}`}
                 >
-                  <img src={URL.createObjectURL(file)} alt="preview" className="w-full h-full object-cover pointer-events-none select-none" />
+                  <img src={previewUrls[i]} alt="preview" className="w-full h-full object-cover pointer-events-none select-none" />
                   <button onClick={() => removeImage(i)} className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-rose-500 backdrop-blur-md transition-colors">
                     <X size={16} />
                   </button>
-                  <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-bold shadow-sm pointer-events-none select-none">
+                  <div className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white caption font-bold shadow-sm pointer-events-none select-none">
                     {i + 1}
                   </div>
                 </div>
