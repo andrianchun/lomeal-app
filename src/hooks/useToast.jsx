@@ -1,17 +1,16 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 
+const VARIANT_CLASSES = {
+  info: 'bg-[#06281E]/95 text-emerald-50 border-emerald-400/40 shadow-xl shadow-black/30',
+  accent: 'bg-gradient-to-r from-green-600 to-green-700 text-white border-green-300/40 shadow-xl shadow-black/30',
+  success: 'bg-[#06281E]/95 text-emerald-50 border-emerald-400/40 shadow-xl shadow-black/30',
+  warning: 'bg-[#22180A]/95 text-amber-50 border-amber-400/40 shadow-xl shadow-black/30',
+  error: 'bg-[#2B0B14]/95 text-rose-50 border-rose-400/40 shadow-xl shadow-black/30',
+};
+
 /**
- * useToast — notifikasi ringan yang hilang sendiri (bukan modal blocking kayak
- * useDialog). Dipakai buat konfirmasi rutin ("dicatat!", "tersimpan!") yang gak
- * perlu ditutup manual sama user.
- *
- * Tampilan sengaja seragam sama useDialog: kotak ijo muda menyala, teks doang,
- * tanpa ikon, di tengah layar.
- *
- * Usage:
- *   const { toastPortal, showToast } = useToast(isDark);
- *   showToast('Makanan dicatat!');
- *   render <>{toastPortal}</> sekali di root.
+ * Standar tunggal (SSOT) pill toast dead-center ala Logym:
+ * - Selalu presisi di tengah layar tanpa ikon/emoji, hilang otomatis dalam 2-3 detik.
  */
 let idCounter = 0;
 
@@ -27,29 +26,32 @@ export default function useToast() {
 
   const showToast = useCallback((message, options = {}) => {
     if (!message) return;
-    const duration = (typeof options === 'object' && options?.duration) ? options.duration : 2200;
+    const isStringOpt = typeof options === 'string';
+    const variant = isStringOpt ? options : (options?.variant || 'success');
+    const duration = (!isStringOpt && options?.duration) ? options.duration : 2400;
     if (timerRef.current) {
       clearTimeout(timerRef.current);
     }
     const id = ++idCounter;
-    setToast({ id, message });
+    setToast({ id, message, variant });
     timerRef.current = setTimeout(() => {
       setToast(null);
       timerRef.current = null;
     }, duration);
   }, []);
 
+  const style = toast ? (VARIANT_CLASSES[toast.variant] || VARIANT_CLASSES.success) : '';
+
   const toastPortal = toast ? (
-    <div className="fixed inset-0 z-[9997] flex flex-col items-center justify-center px-6 pointer-events-none">
+    <div className="fixed inset-0 z-[9999] pointer-events-none flex items-center justify-center px-6">
       <div
         key={toast.id}
-        className="w-full max-w-xs rounded-3xl px-5 py-4 bg-gradient-to-br from-green-500 to-green-600 text-white shadow-2xl anim-rise"
+        className={`px-6 py-3 rounded-full border backdrop-blur-md text-sm font-bold text-center leading-snug max-w-[85vw] animate-in fade-in zoom-in-95 duration-200 ${style}`}
       >
-        <p className="text-sm font-bold text-center leading-relaxed break-words">{toast.message}</p>
+        {toast.message}
       </div>
     </div>
   ) : null;
 
   return { toastPortal, showToast };
 }
-

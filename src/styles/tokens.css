@@ -15,7 +15,7 @@
   --text-caption: 1rem;
 
   /* Light Mode */
-  --brand-bg: #f8fafc;
+  --brand-bg: #f0f7f2;
   --brand-surface: rgba(255, 255, 255, 0.72);
   --brand-surface-solid: #ffffff;
   --brand-border: rgba(0, 0, 0, 0.10);
@@ -43,6 +43,9 @@
   --brand-border: rgba(255, 255, 255, 0.10);
   --brand-text: #f1f5f9;
   --brand-muted: #94a3b8;
+
+  --brand-accent: #4ade80;
+  --brand-accent-hover: #22c55e;
 }
 
 .ds-h1 { font-family: var(--font-heading); font-size: var(--text-h1); line-height: 1.2; font-weight: 800; }

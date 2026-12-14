@@ -221,24 +221,16 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
                 className="flex-1 bg-transparent outline-none text-base font-semibold text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0"
               />
               {term.trim() !== '' && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => {
-                      setTerm('');
-                      searchInputRef.current?.focus();
-                    }}
-                    className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-neutral-400 hover:text-white transition-colors"
-                    title="Hapus"
-                  >
-                    <X size={15} />
-                  </button>
-                  <button
-                    onClick={() => onSearchAi?.(term)}
-                    className={`px-3.5 py-1.5 rounded-xl body-md font-bold ${t.bgAccent} text-white shadow-glow shrink-0 transition-transform active:scale-95`}
-                    title="Cari online"
-                  >
-                  </button>
-                </div>
+                <button
+                  onClick={() => {
+                    setTerm('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-neutral-400 hover:text-white transition-colors shrink-0"
+                  title="Hapus"
+                >
+                  <X size={15} />
+                </button>
               )}
             </div>
           </div>

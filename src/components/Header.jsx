@@ -9,7 +9,7 @@ import { db } from '../firebase';
  * urutan Bell → Settings → Avatar Profil. Klik avatar = buka Social Hub
  * (sama seperti Logym: tombol profil = pintu masuk Sosial+Profil).
  */
-const Header = ({ t, theme, isOffline, logymUser, onOpenSocial, onOpenSettings, onOpenNotifications, soundEnabled, playSoundEffect }) => {
+const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSettings, onOpenNotifications, soundEnabled, playSoundEffect }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -49,20 +49,21 @@ const Header = ({ t, theme, isOffline, logymUser, onOpenSocial, onOpenSettings, 
       {/* KANAN: OFFLINE → BELL → SETTINGS → AVATAR (PROFIL & SOSIAL) */}
       <div className="flex items-center gap-2">
         {isOffline && (
-          <span className="flex items-center justify-center w-10 h-10 rounded-full bg-red-400/10 text-red-400 animate-pulse" title="Sedang Offline">
+          <span className="flex items-center justify-center w-11 h-11 rounded-full bg-rose-500/15 text-rose-500" title="Sedang Offline">
             <WifiOff size={20} strokeWidth={2} />
           </span>
         )}
 
         {logymUser && (
           <button
+            type="button"
             onClick={() => { playSoundEffect?.('click', soundEnabled); onOpenNotifications?.(); }}
-            className={`relative flex items-center justify-center w-10 h-10 rounded-full transition-all active:scale-95 ${t.btnBg} ${t.textMuted}`}
-            aria-label="Notifikasi"
+            className={`relative flex items-center justify-center w-11 h-11 rounded-full transition-colors active:scale-95 ${t.btnBg} ${t.textMuted}`}
+            aria-label={lang?.tr ? lang.tr('notifikasi', 'Notifikasi') : 'Notifikasi'}
           >
-            <Bell size={20} strokeWidth={2} />
+            <Bell size={22} strokeWidth={2} />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-white text-emerald-900 text-xs font-black rounded-full flex items-center justify-center shadow-md ring-1 ring-black/10 tabular-nums">
+              <span className="absolute -top-1 -right-1 min-w-[1.375rem] h-[1.375rem] px-1 bg-white text-green-700 text-xs font-bold tabular-nums leading-none rounded-full flex items-center justify-center ring-1 ring-black/5 z-10">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -70,14 +71,16 @@ const Header = ({ t, theme, isOffline, logymUser, onOpenSocial, onOpenSettings, 
         )}
 
         <button
+          type="button"
           onClick={() => { playSoundEffect?.('click', soundEnabled); onOpenSettings(); }}
-          className={`flex items-center justify-center w-10 h-10 rounded-full transition-all active:scale-95 ${t.btnBg} ${t.textMuted}`}
-          aria-label="Pengaturan"
+          className={`flex items-center justify-center w-11 h-11 rounded-full transition-colors active:scale-95 ${t.btnBg} ${t.textMuted}`}
+          aria-label={lang?.settings || 'Pengaturan'}
         >
-          <Settings size={20} strokeWidth={2} />
+          <Settings size={22} strokeWidth={2} />
         </button>
 
         <button
+          type="button"
           onClick={() => { playSoundEffect?.('click', soundEnabled); onOpenSocial(); }}
           className="relative rounded-full transition-transform active:scale-95 shadow-sm"
           aria-label="Profil & Social Hub"
@@ -87,10 +90,10 @@ const Header = ({ t, theme, isOffline, logymUser, onOpenSocial, onOpenSettings, 
               src={logymUser.photoURL}
               alt="Profil"
               referrerPolicy="no-referrer"
-              className={`w-10 h-10 rounded-full object-cover border-2 ${t.border}`}
+              className={`w-11 h-11 rounded-full object-cover border-2 ${t.border}`}
             />
           ) : (
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${t.btnBg} border-2 ${t.border}`}>
+            <div className={`w-11 h-11 rounded-full flex items-center justify-center ${t.btnBg} border-2 ${t.border}`}>
               <User size={20} className={t.textMain} />
             </div>
           )}

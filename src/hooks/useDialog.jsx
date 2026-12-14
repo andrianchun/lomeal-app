@@ -27,11 +27,11 @@ function PromptForm({ state, onConfirm, onCancel }) {
         </h3>
       )}
       {state.subtitle && (
-        <div className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-2">
+        <div className="inline-block px-2.5 py-0.5 rounded-full caption font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-2">
           {state.subtitle}
         </div>
       )}
-      <p className="text-xs font-medium mb-4 text-gray-600 dark:text-gray-400 break-words leading-relaxed whitespace-pre-line">
+      <p className="body-md font-medium mb-4 text-gray-600 dark:text-gray-400 break-words leading-relaxed whitespace-pre-line">
         {state.message}
       </p>
 
@@ -41,20 +41,20 @@ function PromptForm({ state, onConfirm, onCancel }) {
         value={val}
         onChange={(e) => setVal(e.target.value)}
         placeholder={state.placeholder || ''}
-        className="w-full px-4 py-2.5 rounded-2xl bg-black/5 dark:bg-zinc-900/90 border border-black/10 dark:border-zinc-700/60 text-gray-900 dark:text-white text-center font-bold text-base focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 mb-5 transition-all shadow-inner"
+        className="w-full px-4 py-2.5 rounded-2xl bg-black/5 dark:bg-zinc-900/90 border border-black/10 dark:border-zinc-700/60 text-gray-900 dark:text-white text-center font-bold text-base focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 mb-5 transition-colors shadow-inner"
       />
 
       <div className="flex gap-2.5">
         <button
           type="button"
           onClick={() => onCancel(null)}
-          className="flex-1 py-3 rounded-2xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-gray-900 dark:text-white font-medium text-xs sm:text-sm active:scale-95 transition-all cursor-pointer"
+          className="flex-1 min-h-[44px] py-3 rounded-2xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-gray-900 dark:text-white font-medium text-sm active:scale-95 transition-colors cursor-pointer"
         >
           {state.cancelText || 'Batal'}
         </button>
         <button
           type="submit"
-          className="flex-1 py-3 rounded-2xl font-bold text-xs sm:text-sm active:scale-95 transition-all shadow-lg bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-emerald-500/20 cursor-pointer"
+          className="flex-1 min-h-[44px] py-3 rounded-2xl font-bold text-sm active:scale-95 transition-colors shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
         >
           {state.confirmText || 'OK'}
         </button>
@@ -134,13 +134,22 @@ export default function useDialog() {
   // di dialog itu batalin aksi (returns null untuk prompt, false untuk confirm).
   useBackClose(!!state, () => close(state?.mode === 'prompt' ? null : (state?.mode === 'confirm' ? false : undefined)));
 
+  useEffect(() => {
+    if (!state) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') close(state?.mode === 'prompt' ? null : (state?.mode === 'confirm' ? false : undefined));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [state, close]);
+
   const dialog = state ? (
     <div
-      className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center px-6 animate-in fade-in duration-150 no-swipe"
+      className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center px-6 animate-in fade-in duration-150 no-swipe overscroll-none"
       onClick={() => state.mode === 'alert' && close()}
     >
       <div
-        className="w-full max-w-xs rounded-3xl p-6 bg-white/90 dark:bg-zinc-950/90 text-gray-900 dark:text-white backdrop-blur-2xl border border-black/10 dark:border-white/10 shadow-2xl animate-in zoom-in-95 duration-200 text-center"
+        className="w-full max-w-xs rounded-3xl p-6 bg-white/95 dark:bg-[#0f1d16]/95 text-gray-900 dark:text-white backdrop-blur-2xl border border-black/10 dark:border-white/10 shadow-2xl animate-in zoom-in-95 duration-200 text-center overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {state.mode === 'prompt' ? (
@@ -155,7 +164,7 @@ export default function useDialog() {
             {state.mode === 'alert' && (
               <button
                 onClick={() => close()}
-                className="w-full py-3 rounded-2xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 active:scale-95 transition-all shadow-sm cursor-pointer"
+                className="w-full min-h-[44px] py-3 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-colors shadow-sm cursor-pointer"
               >
                 OK
               </button>
@@ -165,14 +174,14 @@ export default function useDialog() {
               <div className="flex gap-3">
                 <button
                   onClick={() => close(false)}
-                  className="flex-1 py-3 rounded-2xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-gray-900 dark:text-white font-medium text-sm active:scale-95 transition-all cursor-pointer"
+                  className="flex-1 min-h-[44px] py-3 rounded-2xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-gray-900 dark:text-white font-medium text-sm active:scale-95 transition-colors cursor-pointer"
                 >
                   {state.cancelText}
                 </button>
                 <button
                   onClick={() => close(true)}
-                  className={`flex-1 py-3 rounded-2xl font-bold text-sm active:scale-95 transition-all shadow-lg cursor-pointer ${
-                    state.danger ? 'bg-red-500 text-white shadow-red-500/20' : 'bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-emerald-500/20'
+                  className={`flex-1 min-h-[44px] py-3 rounded-2xl font-bold text-sm active:scale-95 transition-colors shadow-sm cursor-pointer ${
+                    state.danger ? 'bg-rose-500 hover:bg-rose-600 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   }`}
                 >
                   {state.confirmText}

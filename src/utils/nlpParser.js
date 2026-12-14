@@ -19,6 +19,12 @@ export const cacheKey = (rawText) => (rawText || '')
   .replace(/\s+/g, ' ')
   .trim();
 
+const isPoisonedOpenFoodFacts = (foods) =>
+  Array.isArray(foods) && foods.some((f) =>
+    (f?.source || '').toLowerCase() === 'openfoodfacts' ||
+    /pain de mie/i.test(f?.name || '')
+  );
+
 /**
  * Caches patterns locally
  */
@@ -27,6 +33,11 @@ export const getLocalPatternCache = () => {
     const cache = JSON.parse(localStorage.getItem(PATTERN_CACHE_KEY) || '{}');
     let dirty = false;
     for (const key of Object.keys(cache)) {
+      if (isPoisonedOpenFoodFacts(cache[key])) {
+        delete cache[key];
+        dirty = true;
+        continue;
+      }
       const words = key.trim().split(/\s+/).filter(Boolean);
       // Jika key cuma 1 kata (seperti 'pepes', 'ayam', 'ikan') tapi hasil cachenya makanan multi-kata
       // yang bukan nama persis atau alias persis, maka ini cache racun (overmatch)
@@ -57,6 +68,7 @@ export const getLocalPatternCache = () => {
 
 export const saveLocalPatternCache = (rawText, parsedFoods) => {
   try {
+    if (isPoisonedOpenFoodFacts(parsedFoods)) return;
     const key = cacheKey(rawText);
     const words = key.split(/\s+/).filter(Boolean);
     // Jangan simpan cache untuk query 1 kata ambigu yang bukan exact match/alias
@@ -96,6 +108,7 @@ export const checkGlobalPatternCache = async (rawText) => {
     const snap = await getDoc(docRef);
     if (snap.exists()) {
       const foods = snap.data().foods;
+      if (isPoisonedOpenFoodFacts(foods)) return null;
       const words = text.split(/\s+/).filter(Boolean);
       // Validasi: jangan terima global cache untuk query 1 kata ambigu yang tidak match nama/alias
       if (words.length === 1 && Array.isArray(foods) && foods.length === 1) {
@@ -120,6 +133,7 @@ export const checkGlobalPatternCache = async (rawText) => {
  */
 export const saveGlobalPatternCache = async (rawText, parsedFoods) => {
   try {
+    if (isPoisonedOpenFoodFacts(parsedFoods)) return;
     const text = cacheKey(rawText);
     const docId = text.replace(/\//g, '_').substring(0, 100);
     const docRef = doc(db, 'lomeal_globalPatternCache', docId);

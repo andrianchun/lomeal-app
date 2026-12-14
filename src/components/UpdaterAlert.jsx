@@ -15,14 +15,11 @@ function DownloadProgress({ progress, t }) {
       </div>
       <div className="w-full h-2 rounded-full bg-black/20 overflow-hidden relative">
         <div
-          className={`${t.bgAccent} h-full rounded-full transition-all duration-200 ease-out`}
+          className={`${t.bgAccent} h-full rounded-full transition-[width] duration-200 ease-out`}
           style={{ width: `${Math.max(progress, 3)}%` }}
         />
-        {isInstalling && (
-          <div className="absolute inset-0 bg-white/30 animate-pulse rounded-full" />
-        )}
       </div>
-      <p className={`text-[10px] ${t.textMuted} mt-2 leading-tight`}>
+      <p className={`caption ${t.textMuted} mt-2 leading-tight`}>
         Jangan tutup aplikasi saat proses berlangsung.
       </p>
     </div>
@@ -53,8 +50,8 @@ export default function UpdaterAlert({
         <div className={`w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl ${t.bgCardSolid} border ${t.border} ${t.textMain} flex flex-col items-center text-center animate-in zoom-in-95 duration-500`}>
           <div className="pt-8 pb-4">
             <img src="/maskable-icon-512x512.webp" alt="Lomeal Logo" className="w-24 h-24 mx-auto rounded-2xl shadow-lg mb-4 bg-white/5 border border-white/10 p-2" />
-            <h2 className={`text-2xl font-bold tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-br ${t.gradientText}`}>
-              Update Penting!
+            <h2 className={`text-2xl font-bold tracking-tight mb-2 ${t.textMain}`}>
+              Update Penting
             </h2>
             <p className={`text-sm font-medium ${t.textMuted} px-6`}>
               Versi terbaru Lomeal telah tersedia. Kamu harus mengunduh pembaruan ini untuk melanjutkan.
@@ -102,9 +99,9 @@ export default function UpdaterAlert({
       <div className={`relative z-10 w-full sm:max-w-sm ${t.bgCardSolid} ${t.textMain} rounded-t-3xl rounded-b-none sm:rounded-2xl px-5 pt-5 pb-[max(env(safe-area-inset-bottom,0px),1.25rem)] sm:p-5 shadow-2xl ${t.shadowAccent} border-t sm:border ${t.borderAccentSoft} flex flex-col gap-3.5 overflow-hidden select-none animate-in slide-in-from-bottom-6 duration-300 ring-1 ring-black/5 dark:ring-white/10 sm:mb-6`}>
         {/* Tombol tutup disembunyikan saat mengunduh supaya kartu (dan progresnya) tidak hilang di tengah jalan */}
         {!downloading && (
-          <div className="absolute top-3.5 right-3.5">
-            <button onClick={onClose} className={`p-1 rounded-full ${t.textMuted} hover:${t.textMain} transition-colors`}>
-              <X size={18} />
+          <div className="absolute top-3 right-3">
+            <button onClick={onClose} aria-label="Tutup" className={`min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-full ${t.textMuted} hover:${t.textMain} transition-colors`}>
+              <X size={20} />
             </button>
           </div>
         )}

@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, ReferenceArea, ResponsiveContainer, Tool
 import { LAB_PANELS, LAB_MARKERS, findMarker, markerStatus, referenceText, LAB_DISCLAIMER } from '../data/labPanels';
 import { AI_DAILY_LIMIT, getLocalYMD } from '../data/constants';
 import { subscribeLabResults, saveLabResults, checkAndCountAiUsage, refundAiUsage } from '../utils/foodLog';
-import { compressImageForAI, toDataUrl, extractLabResultsFromImage, humanizeAiError } from '../utils/aiFood';
+import { compressImageForLabOcr, extractLabResultsFromImage, humanizeAiError } from '../utils/aiFood';
 import useBackClose from '../hooks/useBackClose';
 
 const STATUS_COLOR = { low: 'text-sky-500', high: 'text-red-500', normal: 'text-emerald-500' };
@@ -139,9 +139,8 @@ const LabResultsCard = ({ t, theme, user, aiKey, profile, saveProfilePatch, show
       const quota = await checkAndCountAiUsage(user.uid, getLocalYMD(), AI_DAILY_LIMIT);
       if (!quota.allowed) return showAlert(`Kuota Lomy harian habis (${AI_DAILY_LIMIT}/hari). Isi manual dulu ya.`);
       try {
-        const dataUrl = await compressImageForAI(await toDataUrl(file));
-        const base64 = dataUrl.split(',')[1];
-        const res = await extractLabResultsFromImage(aiKey, base64, 'image/webp');
+        const { base64, mimeType } = await compressImageForLabOcr(file);
+        const res = await extractLabResultsFromImage(aiKey, base64, mimeType, null, customMarkers);
         if (Object.keys(res.results).length === 0) {
           await refundAiUsage(user.uid);
           return showAlert('Tidak ada nilai lab yang terbaca dari foto itu. Coba foto yang lebih jelas, atau isi manual.');

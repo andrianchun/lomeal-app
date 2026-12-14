@@ -26,7 +26,7 @@ export const buildTheme = (theme) => ({
   borderAccent: theme === 'dark' ? 'border-green-400' : 'border-green-600',
   borderAccentSoft: theme === 'dark' ? 'border-green-400/30' : 'border-green-600/30',
   ringAccent: theme === 'dark' ? 'ring-green-400' : 'ring-green-600',
-  shadowAccent: theme === 'dark' ? 'shadow-green-500/30' : 'shadow-green-600/30',
+  shadowAccent: theme === 'dark' ? 'shadow-green-950/30' : 'shadow-green-700/15',
   gradientText: theme === 'dark' ? 'from-green-300 to-green-500' : 'from-green-600 to-green-800',
   gradientBg: 'from-green-500 to-green-700',
   inputBg: theme === 'dark' ? 'bg-white/5' : 'bg-black/[0.03]',
@@ -37,7 +37,8 @@ export const buildTheme = (theme) => ({
   placeholderAccent: theme === 'dark' ? 'placeholder-green-400/40' : 'placeholder-green-600/40',
   borderDashed: theme === 'dark' ? 'border-white/10' : 'border-black/10',
   bgBox: theme === 'dark' ? 'bg-black/20' : 'bg-green-600/10',
-  glow: theme === 'dark' ? 'shadow-[0_8px_32px_-10px_rgba(34,197,94,0.35)]' : 'shadow-[0_8px_32px_-14px_rgba(34,197,94,0.25)]',
+  navBorderActive: theme === 'dark' ? 'border-green-400/35' : 'border-green-600/30',
+  glow: theme === 'dark' ? 'shadow-lg shadow-black/25' : 'shadow-md shadow-black/[0.06]',
 });
 
 // Semantik lampu lalu lintas (merah-kuning-hijau) untuk status nutrisi:

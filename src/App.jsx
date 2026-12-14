@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Download, Loader2, CheckCircle2, ChevronRight } from 'lucide-react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { onAuthStateChanged, signOut, deleteUser } from 'firebase/auth';
 import { auth } from './firebase';
@@ -58,11 +57,15 @@ import CoachLomyFloat from './components/CoachLomyFloat';
 import LomyAIChat from './components/LomyAIChat';
 import TabErrorBoundary from './components/TabErrorBoundary';
 import { createCommunityPost } from './utils/communityApi';
+import { useI18n, useDomPhraseTranslator } from './utils/i18n';
 
 const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const settings = profile?.settings || {};
   const theme = settings.theme || 'dark';
+  const language = settings.language || 'ID';
   const t = buildTheme(theme);
+  const lang = useI18n(language);
+  useDomPhraseTranslator(language, lang.phrases, lang.templates);
   const location = useLocation();
   const navigate = useNavigate();
   // Pindah tab lewat bottom-nav (bukan tombol back) HARUS nutup modal/sheet yang lagi
@@ -277,37 +280,22 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const [chatText, setChatText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiAbortController, setAiAbortController] = useState(null);
-  const [aiResult, setAiResultState] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lomeal_pending_ai_result');
-      return saved ? JSON.parse(saved) : null;
-    } catch { return null; }
-  });
-  const setAiResult = (valOrUpdater) => {
-    setAiResultState(prev => {
-      const next = typeof valOrUpdater === 'function' ? valOrUpdater(prev) : valOrUpdater;
-      try {
-        if (next) {
-          localStorage.setItem('lomeal_pending_ai_result', JSON.stringify(next));
-        } else {
-          localStorage.removeItem('lomeal_pending_ai_result');
-        }
-      } catch (e) {
-        console.warn('Gagal sync aiResult ke localStorage:', e);
-      }
-      return next;
-    });
-  };
+  const [aiResult, setAiResult] = useState(null);
   const [aiTargetSession, setAiTargetSession] = useState('lunch');
 
-  // Munculkan toast notifikasi jika scan selesai saat user sedang di tab lain
-  const prevAiResultRef = useRef(aiResult);
   useEffect(() => {
-    if (!prevAiResultRef.current && aiResult && location.pathname !== '/log') {
-      showToast('🍽️ Scan makanan selesai! Ketuk banner di bawah untuk meninjau.', 'success');
+    try { localStorage.removeItem('lomeal_pending_ai_result'); } catch {}
+  }, []);
+
+  // Munculkan toast notifikasi saat scan selesai saat user sedang di tab lain
+  const prevAiScanningRef = useRef(false);
+  useEffect(() => {
+    const isNowReady = !aiBusy && !!aiResult && !aiResult.isScanning && (aiResult.foods?.length || 0) > 0;
+    if (prevAiScanningRef.current && isNowReady && location.pathname !== '/log') {
+      showToast('Analisis selesai, cek di tab Catat.', 'success');
     }
-    prevAiResultRef.current = aiResult;
-  }, [aiResult, location.pathname, showToast]);
+    prevAiScanningRef.current = aiBusy || !!aiResult?.isScanning;
+  }, [aiBusy, aiResult, location.pathname, showToast]);
 
   // Coach Lomy Floating AI Chat states
   const [isLomyChatOpen, setIsLomyChatOpen] = useState(false);
@@ -319,8 +307,20 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const setActiveTab = (tabId, swipeDir = null) => navigate(`/${tabId}`, { state: { swipeDir } });
 
   useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.dir = lang.rtl ? 'rtl' : 'ltr';
     document.body.className = `${t.bgApp} ${t.textMain}`;
-  }, [theme, t]);
+
+    const themeColor = isDark ? '#070a08' : '#f0f7f2';
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', themeColor);
+  }, [theme, t, lang.rtl]);
 
   // (visualViewport listener dihapus karena kurang stabil saat mengetik di Android)
 
@@ -1159,7 +1159,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const dapurLocIds = new Set(domusLocations.filter(isDapurLoc).map(l => l.id));
 
   const commonProps = {
-    t, theme, user, logymUser, profile, daysMap, todayYmd,
+    t, theme, lang, language, user, logymUser, profile, daysMap, todayYmd,
     saveDay, ensureMonth, saveProfilePatch,
     recipes, saveRecipesFn,
     mealPreps, saveMealPrepsFn,
@@ -1181,6 +1181,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
       <Header
         t={t}
         theme={theme}
+        lang={lang}
         isOffline={false}
         logymUser={logymUser}
         onOpenSocial={() => setSocialOpen(true)}
@@ -1198,41 +1199,18 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
 
-      {/* Floating Status Bar saat AI sedang analisis di background & user pindah tab */}
-      {aiBusy && location.pathname !== '/log' && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] flex items-center gap-2.5 px-4 py-2.5 rounded-full shadow-2xl border border-emerald-500/30 bg-zinc-950/90 text-white backdrop-blur-xl">
-          <Loader2 size={16} className="animate-spin text-emerald-400 shrink-0" />
-          <span className="text-xs font-semibold truncate">Lomy sedang menganalisis foto makanan...</span>
-          {aiAbortController && (
-            <button
-              onClick={() => {
-                aiAbortController.abort();
-                setAiAbortController(null);
-                setAiBusy(false);
-              }}
-              className="ml-1 px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-zinc-300 font-bold active:scale-95 transition-all"
-            >
-              Batal
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Floating Success Pill saat AI selesai & hasil pending belum ditinjau sementara user di tab lain */}
-      {!aiBusy && aiResult && location.pathname !== '/log' && (
-        <button
-          onClick={() => navigate('/log')}
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] flex items-center gap-2 px-4 py-2.5 rounded-full shadow-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs active:scale-95 transition-all border border-emerald-400/30"
-        >
-          <CheckCircle2 size={16} className="text-white shrink-0" />
-          <span className="truncate">Scan Selesai! Ketuk untuk meninjau ({aiResult.foods?.length || 0} menu)</span>
-          <ChevronRight size={14} className="shrink-0 text-white/80" />
-        </button>
-      )}
-
-      <BottomNav t={t} activeTab={path} setActiveTab={setActiveTab} />
+      <BottomNav
+        t={t}
+        lang={lang}
+        activeTab={path}
+        setActiveTab={setActiveTab}
+        aiBusy={aiBusy}
+        hasPendingAiResult={!!aiResult && !aiResult.isScanning && (aiResult.foods?.length || 0) > 0}
+      />
 
       <CoachLomyFloat
+        t={t}
+        theme={theme}
         onOpenChat={() => setIsLomyChatOpen(true)}
         nutritionInsight={nutritionInsight}
         hasUnreadChat={hasUnreadLomyChat}
@@ -1240,6 +1218,8 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
       />
 
       <LomyAIChat
+        t={t}
+        theme={theme}
         isOpen={isLomyChatOpen}
         onClose={() => setIsLomyChatOpen(false)}
         user={user}
@@ -1307,6 +1287,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         <SettingsPage
           t={t}
           theme={theme}
+          lang={lang}
           settings={settings}
           updateSetting={updateSetting}
           logymUser={logymUser}
@@ -1424,13 +1405,16 @@ function App() {
             </button>
           </>
         ) : (
-          <img src="/logo-dark.webp" alt="LOMEAL Logo" className="w-40 h-40 object-contain animate-pulse drop-shadow-2xl" />
+          <img src="/logo-dark.webp" alt="LOMEAL Logo" className="w-40 h-40 object-contain drop-shadow-2xl" />
         )}
       </div>
     );
   }
 
   const darkTheme = buildTheme('dark');
+  if (authState.user === null || !profile?.onboardingCompleted) {
+    document.documentElement.classList.add('dark');
+  }
 
   return (
     <BrowserRouter>

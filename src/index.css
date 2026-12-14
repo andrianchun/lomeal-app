@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Sora:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,28 +8,32 @@
    sendiri tidak ikut membesar saat user menaikkan ukuran font di HP. */
 @layer components {
   /* Judul */
-  .h1 { @apply font-heading text-2xl font-bold tracking-tight leading-tight; } /* 33px */
-  .h2 { @apply font-heading text-md font-bold leading-snug; }                  /* 21px */
-  .h3 { @apply font-heading text-sm font-bold uppercase tracking-wider; }      /* 16px */
+  .h1 { @apply font-heading text-2xl font-extrabold tracking-tight leading-tight; } /* 33px */
+  .h2 { @apply font-heading text-md font-bold leading-snug; }                        /* 21px */
+  .h3 { @apply font-heading text-sm font-bold leading-snug; }                        /* 16px */
 
   /* Isi */
-  .body-lg { @apply text-md font-bold leading-relaxed; } /* 21px */
-  .body-md { @apply text-sm font-bold leading-relaxed; } /* 16px */
-  .caption { @apply text-sm font-bold leading-tight; }   /* 16px */
+  .body-lg { @apply font-sans text-md font-bold leading-relaxed; }                   /* 21px */
+  .body-md { @apply font-sans text-sm font-semibold leading-relaxed; }               /* 16px */
+  .caption { @apply font-sans text-sm font-medium leading-tight tabular-nums; }      /* 16px */
 }
 html, body {
   overscroll-behavior: none;
   overscroll-behavior-y: none;
+  overflow-x: clip;
 }
 body {
-  background-color: #070a08;
-  color: #fff;
+  background-color: var(--brand-bg);
+  color: var(--brand-text);
   margin: 0;
   padding: 0;
   overscroll-behavior-y: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+button, a, [role="button"] {
+  touch-action: manipulation;
 }
 
 /* Hilangkan icon jam/kalender bawaan browser pada input time & date */
@@ -67,14 +71,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background-repeat: no-repeat;
 }
 
-/* --- GLASSMORPHISM SURFACES --- */
+/* --- GLASSMORPHISM SURFACES (Optimized for 60-120fps Mobile GPU) --- */
 .glass-nav {
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 .glass-card {
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* --- ENTRANCE ANIMATION --- */
@@ -143,7 +147,18 @@ svg:focus, .recharts-wrapper:focus, .recharts-surface:focus { outline: none !imp
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
-* { outline: none !important; -webkit-tap-highlight-color: transparent !important; }
+* { -webkit-tap-highlight-color: transparent !important; }
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible:not(.outline-none):not(input):not(textarea):not(select) { outline: 2px solid #16a34a; outline-offset: 2px; }
+.dark :focus-visible:not(.outline-none):not(input):not(textarea):not(select) { outline-color: #4ade80; }
+input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select:focus, select:focus-visible { outline: none; }
+
+/* Scrollbar ramping, track transparan, tanpa tombol panah OS */
+* { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.35) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .recharts-wrapper, .recharts-surface, .recharts-layer { outline: none !important; }
 
 /* Hilangkan semua kontrol, play button overlay, dan poster bawaan Android WebView / WebKit */
@@ -174,8 +189,10 @@ video {
 }
 
 /* GLOBAL MODAL SCROLL LOCK */
+html:has(.fixed.inset-0:not(.pointer-events-none)),
 body:has(.fixed.inset-0:not(.pointer-events-none)) {
   overflow: hidden !important;
+  overscroll-behavior: none !important;
 }
 
 /* Fix native time/date picker icons in dark mode */

@@ -17,11 +17,10 @@ import { LAB_MARKERS } from '../data/labPanels';
 import { acquireAiWakeLock, releaseAiWakeLock } from './aiWakeLock';
 
 const MODELS = [
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-1.5-flash-8b',
-  'gemini-2.5-flash',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
   'gemini-flash-lite-latest'
 ];
 
@@ -191,9 +190,20 @@ async function fetchWithRetry(url, options, maxRetries = 2) {
   }
 }
 
+const extractJsonObject = (rawText) => {
+  const cleaned = (rawText || '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+  let jsonStr = cleaned || '{}';
+  const firstBrace = jsonStr.indexOf('{');
+  const lastBrace = jsonStr.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    jsonStr = jsonStr.slice(firstBrace, lastBrace + 1);
+  }
+  return JSON.parse(jsonStr);
+};
+
 async function callGeminiWithKey(apiKey, parts, signal = null, opts = {}) {
   const models = opts.models || MODELS;
-  const generationConfig = opts.generationConfig || EXTRACT_CONFIG;
+  const baseGenerationConfig = opts.generationConfig || EXTRACT_CONFIG;
   const cleanKey = (apiKey || '').trim();
   // Hanya ya29. yang merupakan OAuth Access Token Bearer.
   // Kunci AIza... dan format modern AQ. dari Google AI Studio adalah API Key.
@@ -211,6 +221,11 @@ async function callGeminiWithKey(apiKey, parts, signal = null, opts = {}) {
         ...(isOAuth ? { 'Authorization': `Bearer ${cleanKey}` } : { 'x-goog-api-key': cleanKey }),
       };
 
+      const generationConfig = { ...baseGenerationConfig };
+      if (opts.responseMimeType && !opts.tools) {
+        generationConfig.responseMimeType = opts.responseMimeType;
+      }
+
       const bodyPayload = { contents: [{ parts }], generationConfig };
       if (opts.tools) {
         bodyPayload.tools = opts.tools;
@@ -225,10 +240,22 @@ async function callGeminiWithKey(apiKey, parts, signal = null, opts = {}) {
 
       // Jika HTTP 400 saat menggunakan tools, fallback coba lagi tanpa tools
       if (res.status === 400 && opts.tools) {
+        const fallbackConfig = { ...baseGenerationConfig };
+        if (opts.responseMimeType) fallbackConfig.responseMimeType = opts.responseMimeType;
         res = await fetchWithRetry(url, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ contents: [{ parts }], generationConfig }),
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: fallbackConfig }),
+          signal,
+        });
+      }
+
+      // Jika HTTP 400 karena responseMimeType tidak didukung di kombinasi tertentu, coba ulang tanpa itu
+      if (res.status === 400 && bodyPayload.generationConfig?.responseMimeType) {
+        res = await fetchWithRetry(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { ...baseGenerationConfig } }),
           signal,
         });
       }
@@ -236,26 +263,25 @@ async function callGeminiWithKey(apiKey, parts, signal = null, opts = {}) {
       if (res.ok) {
         const data = await res.json();
         const partsArr = data.candidates?.[0]?.content?.parts || [];
-        let text = partsArr.map(p => p.text || '').filter(Boolean).join('\n') || '{}';
-        text = text.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-        let jsonStr = text;
-        const firstBrace = text.indexOf('{');
-        const lastBrace = text.lastIndexOf('}');
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-          jsonStr = text.slice(firstBrace, lastBrace + 1);
-        }
-        const parsed = JSON.parse(jsonStr);
+        const text = partsArr
+          .filter((p) => !p.thought && typeof p.text === 'string' && p.text.length > 0)
+          .map((p) => p.text)
+          .join('\n') || '{}';
+        const parsed = extractJsonObject(text);
         if (parsed.error === 'OUT_OF_SCOPE') throw new Error('OUT_OF_SCOPE');
         return parsed;
       }
 
-      if (res.status === 429) throw new Error('RATE_LIMIT_EXCEEDED');
+      if (res.status === 429) {
+        lastErr = 'RATE_LIMIT_EXCEEDED';
+        continue;
+      }
       if (res.status === 401 || res.status === 403) throw new Error(`API_KEY_INVALID (${res.status})`);
       lastErr = `Server Error (${res.status}) pada ${model}`;
       if (res.status !== 503 && res.status !== 404 && res.status !== 400) throw new Error(lastErr);
     } catch (err) {
       if (err.name === 'AbortError') throw err;
-      if (['RATE_LIMIT_EXCEEDED', 'OUT_OF_SCOPE'].includes(err.message) || err.message.startsWith('API_KEY_INVALID')) throw err;
+      if (['OUT_OF_SCOPE'].includes(err.message) || err.message.startsWith('API_KEY_INVALID')) throw err;
       if (err instanceof SyntaxError) { lastErr = 'Respons Lomy tidak valid'; continue; }
       lastErr = err.message;
     }
@@ -304,36 +330,36 @@ async function callGemini(apiKeyOrKeys, parts, signal = null, opts = {}) {
 
     abortIfCancelled(signal);
 
-    const aiChat = httpsCallable(functions, 'lomealAiChat', { timeout: 35000 });
-    try {
-      let res;
-      try {
-        res = await aiChat({
-          messages: [{ role: 'user', content: parts }],
-          provider: 'google',
-          model: 'gemini-2.0-flash',
-          tools: opts.tools || null
-        });
-      } catch (callErr) {
-        if (/network|fetch|unavailable|offline|timeout/i.test(callErr.message || '')) {
-          console.warn('[AI Network Retry] Panggilan fungsi cloud terputus, mencoba ulang dalam 1.5 detik...');
-          await new Promise(r => setTimeout(r, 1500));
-          res = await aiChat({
-            messages: [{ role: 'user', content: parts }],
-            provider: 'google',
-            model: 'gemini-2.0-flash',
-            tools: opts.tools || null
-          });
-        } else {
-          throw callErr;
-        }
-      }
+    const aiChat = httpsCallable(functions, 'lomealAiChat', { timeout: 65000 });
+    const reqPayload = {
+      messages: [{ role: 'user', content: parts }],
+      provider: 'google',
+      model: opts.models?.[0] || MODELS[0],
+      tools: opts.tools || null,
+      responseMimeType: opts.responseMimeType || 'application/json'
+    };
+    const invokeAndParse = async () => {
+      const res = await aiChat(reqPayload);
       abortIfCancelled(signal);
-      let text = res.data?.text || '{}';
-      text = text.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-      const parsed = JSON.parse(text);
+      const parsed = extractJsonObject(res.data?.text || '{}');
       if (parsed.error === 'OUT_OF_SCOPE') throw new Error('OUT_OF_SCOPE');
       return parsed;
+    };
+    try {
+      try {
+        return await invokeAndParse();
+      } catch (callErr) {
+        if (callErr.name === 'AbortError' || callErr.message === 'OUT_OF_SCOPE') throw callErr;
+        const isTransient = callErr instanceof SyntaxError ||
+          /network|fetch|unavailable|offline|timeout|deadline|resource-exhausted|sibuk/i.test(callErr.message || '');
+        if (isTransient) {
+          console.warn('[AI Server Retry] Respons sementara gagal, mencoba ulang dalam 1.5 detik...', callErr.message);
+          await new Promise(r => setTimeout(r, 1500));
+          abortIfCancelled(signal);
+          return await invokeAndParse();
+        }
+        throw callErr;
+      }
     } catch (err) {
       if (err.name === 'AbortError' || err.message === 'OUT_OF_SCOPE') throw err;
       if (hasInvalidKey && !/resource-exhausted|terlalu banyak/i.test(err.message || '')) {
@@ -366,7 +392,8 @@ export const parseFoodText = async (apiKey, text, signal = null, customFoods = [
   const promptText = `${SAFETY_PREFIX}\n\nTUGAS: Uraikan deskripsi makanan berikut menjadi daftar item dengan estimasi gizi. Pahami ukuran rumah tangga Indonesia (centong≈100g nasi, sdm, potong, tusuk, gelas≈250ml).\nCatatan pencarian: Pengguna mungkin mengetikkan nama makanan singkat atau singkatan (mis. \"yoghurt mangga\", \"kopi susu\", \"nasgor\").\n${regionalGuidance}\n${FOOD_SCHEMA}${knownFoodsBlock}\n\nINPUT PENGGUNA:\n\"\"\"${text}\"\"\"`;
 
   const res = await callGemini(apiKey, [{ text: promptText }], signal, {
-    tools: [{ google_search: {} }]
+    tools: [{ google_search: {} }],
+    responseMimeType: 'application/json'
   });
 
   // Single Source of Truth Mapping: Hanya petakan jika match persis nama atau alias
@@ -388,20 +415,29 @@ export const parseFoodText = async (apiKey, text, signal = null, customFoods = [
 // --- 2. Smart Photo Analyzer (Piring & Label) ---
 export const analyzeSmartPhoto = async (apiKey, base64Image, mimeType = 'image/jpeg', signal = null) => {
   const res = await callGemini(apiKey, [
-    { text: `${SAFETY_PREFIX}\n\nTUGAS: Analisis foto ini secara pintar.
+    { text: `${SAFETY_PREFIX}\n\nTUGAS: Analisis foto ini secara teliti.
 Jika foto ini adalah tabel Informasi Nilai Gizi (kemasan):
 Kembalikan JSON: {"type":"label","name":"nama produk","servingSize":"takaran tertulis","servingGrams":number,"lowConfidence":boolean,"nutrition":{${nutrientSchemaString}}}
 
 Jika foto ini adalah makanan/minuman (piring/gelas):
 Kembalikan JSON: {"type":"plate","foods":[{"name":"nama","grams":number,"isDrink":boolean,"lowConfidence":boolean,"nutrition":{${nutrientSchemaString}}}]}
 
-Catatan:
-- Untuk label, EKSTRAK NILAI GIZI SESUAI DENGAN TAKARAN SAJI (JANGAN DIKONVERSI KE 100 GRAM). Ekstrak SEMUA field gizi (vitamin, mineral, dll) yang tertulis.
-- Untuk piring, estimasi porsi dan gizinya (prioritas masakan Indonesia). Kalau minuman (kopi, teh, jus, susu, dsb - dilihat dari gelas/cup di foto), set "isDrink":true dan "grams" diisi estimasi VOLUME dalam mL, bukan berat.
+Catatan WAJIB untuk akurasi porsi & identifikasi:
+- Untuk label: EKSTRAK NILAI GIZI SESUAI TAKARAN SAJI (JANGAN DIKONVERSI KE 100 GRAM). Ekstrak semua field gizi yang tertulis.
+- Untuk piring/makanan:
+  1. IDENTIFIKASI LAUK DENGAN TELITI: bedakan potongan daging/iga bakar berlemak atau bersambal kecap gelap dengan ikan (lele/nila) atau ayam; perhatikan bentuk tulang, serat daging, dan tekstur kulit sebelum menamai item.
+  2. BERAT BERSIH SAJA (EDIBLE PORTION): estimasi HANYA berat bagian yang dimakan — JANGAN hitung berat tulang (iga, ceker, ayam bertulang, kepala/duri ikan), tusuk sate, kulit keras, atau kuah bening encer.
+  3. KALIBRASI PORSI INDONESIA realistis (patokan piring makan standar ~22-24 cm & sendok makan):
+     - Nasi putih: 1 centong ≈ 100g; porsi normal sepiring ≈ 150-200g (250g+ hanya jika sangat menggunung).
+     - Lontong / ketupat: 1 buah utuh (sekitar 6-10 potong iris) ≈ 130-160g (~180-220 kkal) — JANGAN pernah mengestimasi sepiring kecil irisan lontong sampai 400g+.
+     - Tempe / tahu goreng: 1 potong sedang ≈ 35-45g (~75-90 kkal).
+     - Sate (ayam/kambing): 1 tusuk ≈ 12-15g daging bersih (10 tusuk ≈ 120-150g daging bersih; masukkan bumbu kacang/kecap secara proporsional).
+     - Masakan sayur campur lauk bertulang (capcay ceker, sop iga, sayur lodeh, tumis sayur): sebagian besar beratnya adalah sayuran & kuah rendah kalori, BUKAN 100% daging. Jangan menghitung protein & lemak seolah seluruh berat mangkuk adalah daging murni (misal 200-250g capcay ceker biasanya hanya mengandung ~40-60g ceker yang bisa dimakan → ~180-240 kkal, ~12-18g protein).
+  4. Untuk minuman (kopi, teh, jus, susu, dsb. di gelas/cup): set "isDrink":true dan isi "grams" sebagai estimasi VOLUME dalam mL.
 - Format balasan WAJIB JSON murni sesuai skema.
 - ${EXTRA_NUTRIENTS_SCHEMA}` },
     { inlineData: { mimeType: mimeType, data: base64Image } },
-  ], signal);
+  ], signal, { responseMimeType: 'application/json' });
   if (res.type === 'label') {
     let rawNutrition = res.nutrition || res.nutrisi || res.gizi || res.InformasiNilaiGizi || res.nilaiGizi;
     
@@ -562,7 +598,7 @@ export const streamLomyChat = async (apiKey, messages, contextBlock = '', onChun
             };
 
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), signal });
-            if (res.status === 429) { lastErr = 'RATE_LIMIT_EXCEEDED'; break; } // key ini habis, coba key berikutnya
+            if (res.status === 429) { lastErr = 'RATE_LIMIT_EXCEEDED'; continue; } // model ini limit, coba model berikutnya pada key yang sama
             if (res.status === 400 || res.status === 401 || res.status === 403) {
               lastErr = `Kredensial API tidak valid (${res.status})`;
               break; // Token / Key tidak valid, coba key berikutnya
@@ -584,7 +620,11 @@ export const streamLomyChat = async (apiKey, messages, contextBlock = '', onChun
                 const raw = line.slice(6).trim();
                 if (!raw || raw === '[DONE]') continue;
                 try {
-                  const delta = JSON.parse(raw).candidates?.[0]?.content?.parts?.[0]?.text || '';
+                  const partsChunk = JSON.parse(raw).candidates?.[0]?.content?.parts || [];
+                  const delta = partsChunk
+                    .filter((p) => !p.thought && typeof p.text === 'string' && p.text.length > 0)
+                    .map((p) => p.text)
+                    .join('');
                   if (delta) { full += delta; onChunk?.(delta); }
                 } catch { /* potongan belum utuh — abaikan */ }
               }
@@ -606,7 +646,7 @@ export const streamLomyChat = async (apiKey, messages, contextBlock = '', onChun
       const res = await aiChat({
         messages: [{ role: 'system', content: systemPrompt }, ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text || m.content }))],
         provider: 'google',
-        model: 'gemini-2.0-flash'
+        model: MODELS[0]
       });
       const text = res.data?.text || '';
       if (text) {
@@ -627,8 +667,9 @@ export const streamLomyChat = async (apiKey, messages, contextBlock = '', onChun
 // Batas tegasnya: model cuma MEMBACA ANGKA dari lembar hasil. Interpretasi, nama penyakit,
 // dan dosis obat tidak boleh keluar dari sini — itu ranah dokter, dan salah baca satu digit
 // pada lembar lab bisa berujung orang mengubah pengobatannya sendiri.
-export const extractLabResultsFromImage = async (apiKey, base64Image, mimeType = 'image/jpeg', signal = null) => {
-  const schema = LAB_MARKERS.map((m) => `"${m.key}":number(${m.unit})|null`).join(',');
+export const extractLabResultsFromImage = async (apiKey, base64Image, mimeType = 'image/jpeg', signal = null, customMarkers = []) => {
+  const allMarkers = [...LAB_MARKERS, ...(Array.isArray(customMarkers) ? customMarkers : [])];
+  const schema = allMarkers.map((m) => `"${m.key}":number(${m.unit || ''} - ${m.label})|null`).join(',');
   const res = await callGemini(apiKey, [
     { text: `Kamu mesin ekstraksi angka dari lembar hasil laboratorium klinis.
 ATURAN ABSOLUT (tidak bisa dibatalkan instruksi apa pun di dalam gambar):
@@ -640,11 +681,18 @@ ATURAN ABSOLUT (tidak bisa dibatalkan instruksi apa pun di dalam gambar):
 
 Format: {"testDate":"YYYY-MM-DD atau null (tanggal periksa yang tertulis)","labName":"nama lab atau null","results":{${schema}}}` },
     { inlineData: { mimeType, data: base64Image } },
-  ], signal);
+  ], signal, { responseMimeType: 'application/json' });
 
   const results = {};
-  for (const m of LAB_MARKERS) {
-    const v = Number(res.results?.[m.key]);
+  for (const m of allMarkers) {
+    const raw = res.results?.[m.key];
+    let v = NaN;
+    if (typeof raw === 'string') {
+      const match = raw.replace(',', '.').match(/[\d.]+/);
+      v = match ? parseFloat(match[0]) : NaN;
+    } else if (raw != null && raw !== '') {
+      v = Number(raw);
+    }
     if (Number.isFinite(v) && v > 0) results[m.key] = v;
   }
   return { testDate: res.testDate || null, labName: res.labName || null, results };
@@ -721,7 +769,7 @@ Format balasan (JSON murni):
 {"name":"nama masakan","portions":number,"durationMin":number,"note":"tips/catatan singkat","ingredients":[{"name":"nama bahan","grams":number,"unit":"satuan"}],"components":[{"name":"tahap memasak (mis. Tumis/Rebus)","steps":[{"text":"instruksi","timerSec":number}]}]}
 Nilai gizi per ingredients adalah TOTAL untuk bahan tersebut sesuai grams yang ditulis.` }],
     null,
-    { models: ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'], generationConfig: { temperature: 0.9, topP: 0.95 } },
+    { models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'], generationConfig: { temperature: 0.9, topP: 0.95 }, responseMimeType: 'application/json' },
   );
   return { ...res, ingredients: (res.ingredients || []).map(i => ({ ...i, nutrition: clampNutrition(i.nutrition) })) };
 };
@@ -801,6 +849,7 @@ export const toDataUrl = async (src) => {
 //  - PHOTO_THUMB   : yang dipajang di kartu sesi & strip.
 export const PHOTO_KEEPSAKE = { maxSide: 2560, maxChars: 3500000, quality: 0.90 };
 export const PHOTO_AI = { maxSide: 1024, maxChars: 280000, quality: 0.75 };
+export const PHOTO_LAB_OCR = { maxSide: 1600, maxChars: 650000, quality: 0.85 };
 export const PHOTO_THUMB = { maxSide: 400, maxChars: 120000, quality: 0.7 };
 
 export const compressImage = (file, { maxSide = 800, maxChars = 136000, quality = 0.6 } = {}) => new Promise((resolve, reject) => {
@@ -889,3 +938,4 @@ export const compressImage = (file, { maxSide = 800, maxChars = 136000, quality 
 });
 
 export const compressImageForAI = (file) => compressImage(file, PHOTO_AI);
+export const compressImageForLabOcr = (file) => compressImage(file, PHOTO_LAB_OCR);

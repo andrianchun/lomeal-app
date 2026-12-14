@@ -22,11 +22,10 @@ const detectKeyProvider = (key) => {
 };
 
 const GOOGLE_MODELS = [
-    'gemini-2.0-flash',
-    'gemini-1.5-flash',
-    'gemini-2.0-flash-lite',
-    'gemini-1.5-flash-8b',
-    'gemini-2.5-flash',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-lite',
     'gemini-flash-lite-latest'
 ];
 const OPENAI_MODELS = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'];
@@ -49,13 +48,17 @@ async function checkRateLimit(uid) {
 
 // ---------- Provider callers (server-side: tanpa masalah CORS) ----------
 
-async function callGoogle(key, model, systemPrompt, contents, tools = null) {
-    const preferred = GOOGLE_MODELS.includes(model) ? model : 'gemini-2.0-flash';
+async function callGoogle(key, model, systemPrompt, contents, tools = null, responseMimeType = null) {
+    const preferred = GOOGLE_MODELS.includes(model) ? model : 'gemini-3.8-flash';
     const chain = [preferred, ...GOOGLE_MODELS.filter(m => m !== preferred)];
+    const generationConfig = { temperature: 0, topP: 0.1 };
+    if (responseMimeType && !tools) {
+        generationConfig.responseMimeType = responseMimeType;
+    }
     const payload = {
         system_instruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
         contents,
-        generationConfig: { temperature: 0, topP: 0.1 }
+        generationConfig
     };
     if (tools) {
         payload.tools = tools;
@@ -83,6 +86,12 @@ async function callGoogle(key, model, systemPrompt, contents, tools = null) {
             clearTimeout(timer);
             if (res.status === 400 && payload.tools) {
                 delete payload.tools;
+                if (responseMimeType) payload.generationConfig.responseMimeType = responseMimeType;
+                i--;
+                continue;
+            }
+            if (res.status === 400 && payload.generationConfig?.responseMimeType) {
+                delete payload.generationConfig.responseMimeType;
                 i--;
                 continue;
             }
@@ -92,7 +101,14 @@ async function callGoogle(key, model, systemPrompt, contents, tools = null) {
                 throw new Error(`Google API Error (${res.status}): ${errText.substring(0, 150)}`);
             }
             const data = await res.json();
-            return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const partsArr = data.candidates?.[0]?.content?.parts || [];
+            const text = partsArr
+                .filter((p) => !p.thought && typeof p.text === 'string' && p.text.length > 0)
+                .map((p) => p.text)
+                .join('\n')
+                .trim();
+            if (!text && !isLast) continue;
+            return text;
         } catch (fetchErr) {
             clearTimeout(timer);
             if (fetchErr.name === 'AbortError' && !isLast) {
@@ -148,7 +164,7 @@ const isFallbackable = (errMsg) => {
 exports.lomealAiChat = functions.region(REGION).runWith({ timeoutSeconds: 120, memory: '512MB', maxInstances: 10 }).https.onCall(async (data, context) => {
     if (!context.auth) throw new HttpsError('unauthenticated', 'Harus login untuk memakai AI.');
 
-    const { messages, provider = 'google', model = '', tools = null } = data || {};
+    const { messages, provider = 'google', model = '', tools = null, responseMimeType = null } = data || {};
     if (!Array.isArray(messages) || messages.length === 0) {
         throw new HttpsError('invalid-argument', 'messages harus berupa array.');
     }
@@ -162,11 +178,14 @@ exports.lomealAiChat = functions.region(REGION).runWith({ timeoutSeconds: 120, m
         throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}. Pakai API key pribadi di Pengaturan.`);
     }
 
+    const startIdx = Math.floor(Math.random() * keys.length);
+    const rotatedKeys = [...keys.slice(startIdx), ...keys.slice(0, startIdx)];
+
     const systemPrompt = messages.find(m => m.role === 'system')?.content || '';
     const nonSystem = messages.filter(m => m.role !== 'system');
 
     let lastError = null;
-    for (const key of keys) {
+    for (const key of rotatedKeys) {
         try {
             if (provider === 'google') {
                 const contents = nonSystem.map(m => {
@@ -178,7 +197,7 @@ exports.lomealAiChat = functions.region(REGION).runWith({ timeoutSeconds: 120, m
                         parts: [{ text: m.content }]
                     };
                 });
-                return { text: await callGoogle(key, model, systemPrompt, contents, tools) };
+                return { text: await callGoogle(key, model, systemPrompt, contents, tools, responseMimeType) };
             }
             if (provider === 'openai') {
                 const oaMessages = messages.map(m => ({
@@ -209,7 +228,7 @@ exports.lomealAiChat = functions.region(REGION).runWith({ timeoutSeconds: 120, m
 exports.lomealAiVision = functions.region(REGION).runWith({ timeoutSeconds: 120, memory: '512MB', maxInstances: 10 }).https.onCall(async (data, context) => {
     if (!context.auth) throw new HttpsError('unauthenticated', 'Harus login untuk memakai AI.');
 
-    const { imageBase64, mimeType = 'image/jpeg', prompt, provider = 'google', model = '' } = data || {};
+    const { imageBase64, mimeType = 'image/jpeg', prompt, provider = 'google', model = '', responseMimeType = null } = data || {};
     if (!imageBase64 || typeof imageBase64 !== 'string') {
         throw new HttpsError('invalid-argument', 'imageBase64 wajib diisi.');
     }
@@ -222,8 +241,11 @@ exports.lomealAiVision = functions.region(REGION).runWith({ timeoutSeconds: 120,
         throw new HttpsError('failed-precondition', `Server tidak punya key untuk provider ${provider}.`);
     }
 
+    const startIdx = Math.floor(Math.random() * keys.length);
+    const rotatedKeys = [...keys.slice(startIdx), ...keys.slice(0, startIdx)];
+
     let lastError = null;
-    for (const key of keys) {
+    for (const key of rotatedKeys) {
         try {
             let rawText = '';
             if (provider === 'google') {
@@ -233,7 +255,7 @@ exports.lomealAiVision = functions.region(REGION).runWith({ timeoutSeconds: 120,
                         { inline_data: { mime_type: mimeType, data: imageBase64 } }
                     ]
                 }];
-                rawText = await callGoogle(key, model, '', contents);
+                rawText = await callGoogle(key, model, '', contents, null, responseMimeType);
             } else if (provider === 'openai') {
                 rawText = await callOpenAI(key, model, [{
                     role: 'user',
@@ -282,7 +304,7 @@ exports.lomealTrendCatcher = functions.region(REGION).runWith({ maxInstances: 2 
         try {
             const keys = getSharedKeys().filter(k => detectKeyProvider(k) === 'google');
             if (keys.length > 0) {
-                const res = await callGoogle(keys[0], 'gemini-2.0-flash', '', [{ parts: [{ text: prompt }] }]);
+                const res = await callGoogle(keys[0], 'gemini-3.6-flash', '', [{ parts: [{ text: prompt }] }], null, 'application/json');
                 const parsed = JSON.parse(res);
                 if (parsed.foods && parsed.foods.length > 0) {
                     await db.collection('lomeal_pending_foods').add({

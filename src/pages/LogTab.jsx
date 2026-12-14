@@ -962,19 +962,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
        return;
     }
 
-    // 3.5 TIER 2 API (OpenFoodFacts)
-    setAiBusy(true);
-    const apiSearch = await import('../utils/apiSearch');
-    const offResult = await apiSearch.searchOpenFoodFacts(normalizedText);
-    if (offResult && offResult.foods?.length > 0) {
-       saveLocalPatternCache(text, offResult.foods);
-       saveGlobalPatternCache(text, offResult.foods);
-       appendAiResult(offResult.foods, { isOffline: false, source: 'openfoodfacts' });
-       setChatText('');
-       setAiAbortController(null);
-       setAiBusy(false);
-       return;
-    }
+    // OpenFoodFacts v2 mengabaikan parameter search_terms sehingga mengembalikan produk Prancis acak; langsung teruskan ke Lomy AI.
 
     // 4. FALLBACK KE Lomy (Jika teks kompleks/nama makanan aneh)
     if (!(await guardAi())) {
@@ -2133,22 +2121,27 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           <div onClick={(e) => e.stopPropagation()}
             className={`w-full max-w-sm max-h-[85vh] flex flex-col rounded-3xl border ${theme === 'dark' ? 'bg-[#0a1510]/95 border-white/10' : 'bg-white/95 border-black/10'} backdrop-blur-3xl shadow-2xl overflow-hidden`}>
             {/* PINNED HEADER */}
-            <div className={`p-4 pb-3 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} flex items-center justify-between shrink-0 bg-black/5`}>
-              <h2 className={`h2 ${t.textMain}`}>{aiResult.isScanning ? 'Menganalisis Makanan' : 'Catat Makanan'}</h2>
-              <div className="flex items-center gap-2">
-                <input type="time"
-                  value={aiResult.time || ''}
-                  onChange={(e) => setAiResult(r => ({ ...r, time: e.target.value }))}
-                  onClick={(e) => { try { e.target.showPicker?.(); } catch {} }}
-                  className={`bg-transparent outline-none ${t.textMain} caption font-bold border ${t.border} rounded-lg px-2 py-1 [&::-webkit-calendar-picker-indicator]:hidden cursor-pointer`}
-                />
-              </div>
+            <div className={`p-4 pb-3 border-b ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} flex items-center justify-between gap-2 shrink-0 bg-black/5`}>
+              <h2 className={`h2 ${t.textMain} whitespace-nowrap truncate`}>{aiResult.isScanning ? 'Menganalisis Makanan' : 'Catat Makanan'}</h2>
+              {!aiResult.isScanning && (
+                <label className={`relative inline-flex items-center justify-center shrink-0 min-h-[42px] px-3 rounded-xl border ${t.border} ${t.textMain} body-md font-bold tabular-nums cursor-pointer`}>
+                  <span>{aiResult.time || '--:--'}</span>
+                  <input
+                    type="time"
+                    aria-label="Waktu makan"
+                    value={aiResult.time || ''}
+                    onChange={(e) => setAiResult(r => ({ ...r, time: e.target.value }))}
+                    onClick={(e) => { try { e.target.showPicker?.(); } catch {} }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </label>
+              )}
             </div>
 
             {/* SCROLLABLE BODY */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5 hide-scrollbar min-h-0">
               {aiResult.isScanning ? (
-                /* === TAMPILAN SCANNING BERSIH: FOTO FULL + PROGRESS BAR (Tanpa Redundansi & Tanpa Ikon AI) === */
+                /* === TAMPILAN SCANNING BERSIH: FOTO FULL + PROGRESS BAR (Tanpa Kotak Bersarang & Tanpa Redundansi) === */
                 <div className="space-y-4 py-1">
                   {/* Foto Full Hero Preview */}
                   <div className="relative w-full aspect-[4/3] max-h-72 rounded-2xl overflow-hidden border border-emerald-500/30 shadow-xl bg-black/10 dark:bg-white/10 flex items-center justify-center">
@@ -2167,24 +2160,18 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-2 text-emerald-400">
                         <Loader2 size={28} className="animate-spin text-emerald-500" />
-                        <span className="text-xs font-semibold text-emerald-500">Memuat foto...</span>
+                        <span className="caption font-semibold text-emerald-500">Memuat foto...</span>
                       </div>
                     )}
                   </div>
 
-                  {/* Progress Bar & Status (Tanpa ikon AI & Tanpa Redundansi) */}
-                  <div className={`p-4 rounded-2xl border ${t.border} ${t.bgSunken} space-y-2.5`}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className={`font-bold ${t.textMain}`}>Menganalisis gizi...</span>
-                      <span className="font-semibold text-emerald-500 animate-pulse">Mohon tunggu</span>
-                    </div>
-
-                    <div className="w-full h-2 rounded-full bg-emerald-500/15 overflow-hidden relative">
+                  {/* Progress Bar datar langsung di atas modal */}
+                  <div className="space-y-2.5 pt-1">
+                    <div className="w-full h-1.5 rounded-full bg-emerald-500/15 overflow-hidden">
                       <div className="h-full w-full bg-gradient-to-r from-emerald-500/30 via-emerald-400 to-emerald-500/30 animate-pulse rounded-full" />
                     </div>
-
-                    <p className={`text-[11px] ${t.textMuted} text-center leading-relaxed pt-0.5`}>
-                      Mengenali bahan makanan, memperkirakan porsi, serta menghitung kalori & nutrisi.
+                    <p className={`caption ${t.textMuted} text-center`}>
+                      Mengenali bahan, porsi, dan estimasi gizi…
                     </p>
                   </div>
                 </div>
