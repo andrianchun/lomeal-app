@@ -528,6 +528,14 @@ export const EN_LOCALE = {
 
     // Food Database & Builders
     'Cari bahan dari database...': 'Search food database...',
+    'Cari resep atau bahan…': 'Search recipes or ingredients…',
+    'Cari bahan di Domus…': 'Search Domus ingredients…',
+    'Resep tidak ditemukan.': 'No matching recipes found.',
+    'Bahan Domus tidak ditemukan.': 'No matching Domus items found.',
+    'Reset pencarian': 'Reset search',
+    'Hapus pencarian': 'Clear search',
+    'Mencari online…': 'Searching online…',
+    'Mencari…': 'Searching…',
     'Cari di database internet': 'Search online database',
     'Cari bahan (dada ayam, santan…)': 'Search ingredient (chicken breast, coconut milk…)',
     'Cari / ketik bahan...': 'Search / type ingredient...',

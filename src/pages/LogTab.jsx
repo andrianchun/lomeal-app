@@ -998,25 +998,29 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
 
     // 3. CEK FIREBASE GLOBAL CACHE (hasil parse user lain untuk teks yang sama persis)
     setAiBusy(true); // Tampilkan indikator proses untuk network request
-    const globalFoods = await checkGlobalPatternCache(normalizedText);
-    if (globalFoods && globalFoods.length > 0) {
-       saveLocalPatternCache(text, globalFoods);
-       appendAiResult(globalFoods, { isOffline: true, source: 'text_ai' });
-       setChatText('');
-       setAiAbortController(null);
-       setAiBusy(false);
-       return;
-    }
-
-    // OpenFoodFacts v2 mengabaikan parameter search_terms sehingga mengembalikan produk Prancis acak; langsung teruskan ke Lomy AI.
-
-    // 4. FALLBACK KE Lomy (Jika teks kompleks/nama makanan aneh)
-    if (!(await guardAi())) {
-       setAiAbortController(null);
-       return;
-    }
-    setAiBusy(true);
+    let quotaDeducted = false;
     try {
+      const globalFoods = await checkGlobalPatternCache(normalizedText);
+      if (controller.signal.aborted) return;
+      if (globalFoods && globalFoods.length > 0) {
+         saveLocalPatternCache(text, globalFoods);
+         appendAiResult(globalFoods, { isOffline: true, source: 'text_ai' });
+         setChatText('');
+         return;
+      }
+
+      // OpenFoodFacts v2 mengabaikan parameter search_terms sehingga mengembalikan produk Prancis acak; langsung teruskan ke Lomy AI.
+
+      // 4. FALLBACK KE Lomy (Jika teks kompleks/nama makanan aneh)
+      if (!(await guardAi())) {
+         return;
+      }
+      quotaDeducted = true;
+      if (controller.signal.aborted) {
+        refundAiUsage(user.uid);
+        return;
+      }
+
       // LOG SEARCH MISS ANONIMOUSLY (untuk trend catcher / kurasi)
       const safeText = text.trim().toLowerCase().substring(0, 100);
       if (safeText.length > 2) {
@@ -1037,7 +1041,10 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
          await showAlert('Lomy tidak menemukan makanan pada teks itu. Coba lebih spesifik, mis. "nasi 1 centong, ayam goreng 1 potong".');
       }
     } catch (e) {
-      if (e.name === 'AbortError') return refundAiUsage(user.uid); // dibatalin user — kuota dibalikin
+      if (e.name === 'AbortError') {
+        if (quotaDeducted) refundAiUsage(user.uid); // dibatalin user — kuota dibalikin
+        return;
+      }
       await showAlert(humanizeAiError(e, 'text'));
     } finally {
       setAiBusy(false);
@@ -2400,8 +2407,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
 
             <button
               type="button"
+              disabled={aiBusy}
               onClick={() => setPickerOpen(true)}
-              className={`w-full py-2.5 px-3 rounded-2xl border border-dashed ${t.border} ${t.bgSunken} hover:${t.textMain} ${t.textMuted} caption font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all`}
+              className={`w-full py-2.5 px-3 rounded-2xl border border-dashed ${t.border} ${t.bgSunken} hover:${t.textMain} ${t.textMuted} caption font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-50`}
             >
               <Plus size={15} className={t.textAccent} />
               <span>Tambah Makanan Lain</span>
@@ -2421,6 +2429,24 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
             </>
             )}
           </div>
+
+          {!aiResult.isScanning && aiBusy && (
+            <div className={`px-4 py-2.5 border-t ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} bg-emerald-500/10 flex items-center justify-between gap-2 shrink-0`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <Loader2 size={18} className="animate-spin text-emerald-500 shrink-0" />
+                <span className="body-md font-bold text-emerald-600 dark:text-emerald-400 truncate">
+                  {chatText.trim() ? `Mencari "${chatText.trim()}"…` : 'Mencari online…'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={cancelAiRequest}
+                className={`min-h-[42px] px-3 rounded-xl body-md font-bold text-rose-500 ${t.btnBg} shrink-0`}
+              >
+                Batal
+              </button>
+            </div>
+          )}
 
           {/* PINNED FOOTER: TOMBOL BATAL & SIMPAN */}
           <div className={`p-3.5 border-t ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} bg-black/5 dark:bg-white/5 shrink-0`}>
@@ -2454,7 +2480,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                 </button>
                 <button
                   type="button"
-                  disabled={!aiResult.foods.length || isConfirmingAi}
+                  disabled={!aiResult.foods.length || isConfirmingAi || aiBusy}
                   onClick={confirmAiResult}
                   className="w-full py-3 rounded-2xl bg-emerald-500 text-white font-bold body-md shadow-md shadow-emerald-500/20 disabled:opacity-40 active:scale-95 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
                 >
@@ -3293,7 +3319,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       {/* ===== FOOD PICKER — nambah ke batch aiResult yang sama kayak hasil Lomy, biar gak ada
           dua cara beda buat "tambah makanan" (satu sheet review buat semua sumber) ===== */}
       {pickerOpen && (
-        <FoodPickerModal initialTerm={pickerSearchTerm}
+        <FoodPickerModal initialTerm={pickerSearchTerm} aiBusy={aiBusy}
           t={t} theme={theme} open={pickerOpen}
           onClose={() => { setPickerOpen(false); setPickerSearchTerm(''); }}
           customFoods={customFoods} recipes={recipes} domusItems={domusItems}

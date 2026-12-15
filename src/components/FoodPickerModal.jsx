@@ -14,15 +14,20 @@ import useBackClose from '../hooks/useBackClose';
  * batch "Catat Makanan" (LogTab) atau editor gram inline (HistoryTab). Modal ini
  * gak nyimpen state porsi sendiri lagi, biar gak ada 2 cara beda buat hal yang sama.
  */
-const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoods = [], recipes = [], domusItems = [], initialTab = 'db', favoriteFoods = [], initialTerm = '' }) => {
+const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, aiBusy = false, customFoods = [], recipes = [], domusItems = [], initialTab = 'db', favoriteFoods = [], initialTerm = '' }) => {
   const [tab, setTab] = useState(initialTab); // 'db' | 'recipes' | 'domus'
   const [term, setTerm] = useState(initialTerm);
+  const [recipeTerm, setRecipeTerm] = useState('');
+  const [domusTerm, setDomusTerm] = useState('');
   const [category, setCategory] = useState(null);
   const searchInputRef = useRef(null);
+  const tabSearchInputRef = useRef(null);
 
   useEffect(() => {
     if (open) {
       setTerm(initialTerm || '');
+      setRecipeTerm('');
+      setDomusTerm('');
     }
   }, [open, initialTerm]);
 
@@ -43,6 +48,48 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
     if (category) list = list.filter(f => f.category === category);
     return sortFoodsByUsage(list, favoriteFoods).slice(0, 60);
   }, [term, category, customFoods, favoriteFoods]);
+
+  const filteredRecipes = useMemo(() => {
+    const q = recipeTerm.toLowerCase().trim();
+    if (!q) return recipes;
+    const tokens = q.split(/\s+/);
+    const nameMatches = [];
+    const ingredientMatches = [];
+    for (const r of recipes) {
+      const name = (r.name || '').toLowerCase();
+      if (tokens.every(tok => name.includes(tok))) {
+        nameMatches.push(r);
+        continue;
+      }
+      const ingText = (r.ingredients || [])
+        .map(i => i.rawName || i.name || '')
+        .join(' ')
+        .toLowerCase();
+      const combined = `${name} ${ingText}`;
+      if (tokens.every(tok => combined.includes(tok))) {
+        ingredientMatches.push(r);
+      }
+    }
+    return [...nameMatches, ...ingredientMatches];
+  }, [recipes, recipeTerm]);
+
+  const filteredDomusItems = useMemo(() => {
+    const q = domusTerm.toLowerCase().trim();
+    if (!q) return domusItems;
+    const tokens = q.split(/\s+/);
+    const prefixMatches = [];
+    const otherMatches = [];
+    for (const item of domusItems) {
+      const name = (item.name || '').toLowerCase();
+      if (!tokens.every(tok => name.includes(tok))) continue;
+      if (name.startsWith(q)) {
+        prefixMatches.push(item);
+      } else {
+        otherMatches.push(item);
+      }
+    }
+    return [...prefixMatches, ...otherMatches];
+  }, [domusItems, domusTerm]);
 
   useBackClose(open, onClose);
 
@@ -92,6 +139,13 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
     }));
   };
 
+  const triggerOnlineSearch = (rawQuery) => {
+    const q = (rawQuery ?? term).trim();
+    if (!q || aiBusy) return;
+    searchInputRef.current?.blur();
+    onSearchAi?.(q);
+  };
+
   const inputCls = `w-full px-3 py-2.5 rounded-xl border ${t.border} ${t.inputBg} ${t.textMain} body-md outline-none`;
 
   return (
@@ -113,6 +167,40 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
               </button>
             ))}
           </div>
+
+          {(tab === 'recipes' || tab === 'domus') && (() => {
+            const isRecipe = tab === 'recipes';
+            const value = isRecipe ? recipeTerm : domusTerm;
+            const setValue = isRecipe ? setRecipeTerm : setDomusTerm;
+            const placeholder = isRecipe ? 'Cari resep atau bahan…' : 'Cari bahan di Domus…';
+            return (
+              <div className={`mt-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border ${t.border} ${t.inputBg} focus-within:border-green-500/60 focus-within:ring-2 focus-within:ring-green-500/30 transition-all`}>
+                <Search size={18} className={`${t.textMuted} shrink-0`} />
+                <input
+                  ref={tabSearchInputRef}
+                  type="text"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  placeholder={placeholder}
+                  aria-label={placeholder}
+                  className={`flex-1 bg-transparent outline-none body-md ${t.textMain} min-w-0`}
+                />
+                {value.trim() !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValue('');
+                      tabSearchInputRef.current?.focus();
+                    }}
+                    aria-label="Hapus pencarian"
+                    className={`min-w-[42px] min-h-[42px] -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-xl ${t.btnBg} ${t.textMuted} shrink-0`}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Konten scroll */}
@@ -138,15 +226,18 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
               {term.trim() !== '' && results.length > 0 && (
                 <div className="pt-2 pb-1">
                   <button
-                    onClick={() => onSearchAi?.(term)}
-                    className={`w-full flex items-center justify-between p-3.5 rounded-2xl border border-emerald-500/30 hover:border-emerald-500/60 ${t.bgAccentSoft} transition-all active:scale-[0.98]`}
+                    type="button"
+                    disabled={aiBusy}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => triggerOnlineSearch(term)}
+                    className={`w-full flex items-center justify-between p-3.5 rounded-2xl border border-emerald-500/30 hover:border-emerald-500/60 ${t.bgAccentSoft} transition-all active:scale-[0.98] disabled:opacity-60`}
                   >
                     <div className="text-left min-w-0">
-                      <p className="body-md font-bold truncate">Cari "{term}" online</p>
+                      <p className="body-md font-bold truncate">{aiBusy ? 'Mencari…' : `Cari "${term}" online`}</p>
                       <p className={`caption ${t.textMuted} truncate`}>Cari di database internet</p>
                     </div>
                     <span className={`shrink-0 px-3.5 py-1.5 rounded-xl body-md font-bold ${t.bgAccent} text-white shadow-sm`}>
-                      Cari
+                      {aiBusy ? 'Mencari…' : 'Cari'}
                     </span>
                   </button>
                 </div>
@@ -156,8 +247,14 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
                 <div className="flex flex-col items-center justify-center py-10 gap-3">
                   <p className={`body-md text-center ${t.textMuted}`}>Tidak ditemukan di database lokal.</p>
                   {term.trim() !== '' && (
-                    <button onClick={() => onSearchAi?.(term)} className={`px-5 py-2.5 rounded-2xl ${t.bgAccent} text-white font-bold body-md active:scale-95 transition-transform`}>
-                      Cari "{term}" online
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => triggerOnlineSearch(term)}
+                      className={`px-5 py-2.5 rounded-2xl ${t.bgAccent} text-white font-bold body-md active:scale-95 transition-transform disabled:opacity-60`}
+                    >
+                      {aiBusy ? 'Mencari…' : `Cari "${term}" online`}
                     </button>
                   )}
                 </div>
@@ -169,7 +266,19 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
           {tab === 'recipes' && (
             <div className="space-y-1.5">
               {recipes.length === 0 && <p className={`body-md text-center py-6 ${t.textMuted}`}>Belum ada resep. Buat dulu di Tab Resep 👨‍🍳</p>}
-              {recipes.map(r => (
+              {recipes.length > 0 && filteredRecipes.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-8 gap-3">
+                  <p className={`body-md text-center ${t.textMuted}`}>Resep tidak ditemukan.</p>
+                  <button
+                    type="button"
+                    onClick={() => setRecipeTerm('')}
+                    className={`min-h-[42px] px-4 py-2 rounded-xl body-md font-bold ${t.btnBg} ${t.textMain}`}
+                  >
+                    Reset pencarian
+                  </button>
+                </div>
+              )}
+              {filteredRecipes.map(r => (
                 <div key={r.id} className={`flex items-center justify-between p-3 rounded-2xl border ${t.border} ${t.bgCard}`}>
                   <div className="min-w-0">
                     <p className={`body-md ${t.textMain} truncate`}>{r.name}</p>
@@ -185,7 +294,19 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
           {tab === 'domus' && (
             <div className="space-y-1.5">
               {domusItems.length === 0 && <p className={`body-md text-center py-6 ${t.textMuted}`}>Belum ada bahan makanan di Kulkas Domus.</p>}
-              {domusItems.map(item => (
+              {domusItems.length > 0 && filteredDomusItems.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-8 gap-3">
+                  <p className={`body-md text-center ${t.textMuted}`}>Bahan Domus tidak ditemukan.</p>
+                  <button
+                    type="button"
+                    onClick={() => setDomusTerm('')}
+                    className={`min-h-[42px] px-4 py-2 rounded-xl body-md font-bold ${t.btnBg} ${t.textMain}`}
+                  >
+                    Reset pencarian
+                  </button>
+                </div>
+              )}
+              {filteredDomusItems.map(item => (
                 <button key={item.id} onClick={() => addDomusItem(item)}
                   className={`w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-transform active:scale-[0.98] ${t.border} ${t.bgCard}`}>
                   <div className="min-w-0">
@@ -205,23 +326,26 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
         {/* Search bar — dibuat besar, mentereng, dan mudah dijangkau */}
         {tab === 'db' && (
           <div className="shrink-0 p-3.5 pt-2 pb-5 sm:pb-4 border-t border-white/10 bg-black/40 backdrop-blur-md">
-            <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 border-emerald-500/40 focus-within:border-emerald-400 bg-neutral-900/90 dark:bg-black/70 shadow-lg shadow-emerald-500/10 focus-within:shadow-[0_0_25px_rgba(16,185,129,0.25)] transition-all">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                triggerOnlineSearch(term);
+              }}
+              className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 border-emerald-500/40 focus-within:border-emerald-400 bg-neutral-900/90 dark:bg-black/70 shadow-lg shadow-emerald-500/10 focus-within:shadow-[0_0_25px_rgba(16,185,129,0.25)] transition-all"
+            >
               <Search size={20} className="text-emerald-400 shrink-0" />
               <input
                 ref={searchInputRef}
+                type="text"
+                enterKeyHint="search"
                 value={term}
                 onChange={(e) => setTerm(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && term.trim()) {
-                    e.preventDefault();
-                    onSearchAi?.(term);
-                  }
-                }}
                 placeholder="Ketik nama makanan di sini…"
                 className="flex-1 bg-transparent outline-none text-base font-semibold text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0"
               />
               {term.trim() !== '' && (
                 <button
+                  type="button"
                   onClick={() => {
                     setTerm('');
                     searchInputRef.current?.focus();
@@ -232,7 +356,8 @@ const FoodPickerModal = ({ t, theme, open, onClose, onAdd, onSearchAi, customFoo
                   <X size={15} />
                 </button>
               )}
-            </div>
+              <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Cari</button>
+            </form>
           </div>
         )}
       </div>
