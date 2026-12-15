@@ -68,7 +68,13 @@ output.on('close', function() {
     is_forced: process.env.OTA_FORCE === '1',
     release_notes: process.env.OTA_NOTES || `Pembaruan v${version}`
   };
-  if (apk) manifest.is_apk = true;
+  if (apk) {
+    manifest.is_apk = true;
+    const latestApkPath = path.resolve(__dirname, '../public/apk/lomeal-latest.apk');
+    if (fs.existsSync(latestApkPath)) {
+      manifest.apk_size = fs.statSync(latestApkPath).size;
+    }
+  }
   fs.writeFileSync(path.join(otaPath, 'version.json'), JSON.stringify(manifest, null, 2));
   console.log(`OTA siap (v${version})${apk ? ' [Jalur APK]' : ''}. Zip ter-deploy: ${kept.slice(0, KEEP).join(', ')}`);
 });

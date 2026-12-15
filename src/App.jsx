@@ -38,7 +38,7 @@ import useToast from './hooks/useToast';
 import { clearAll as clearAllBackCloseables, closeTopModal } from './utils/backCloseStack';
 import { initNotificationChannels, requestNotificationPermission, sendLocalNotification } from './utils/notifications';
 import { registerFcmToken, setupPushNotificationListener } from './utils/fcmPush';
-import { subscribeLomealAiJobs } from './utils/aiJobs';
+import { subscribeLomealAiJobs, retryLomealAiJob, dismissLomealAiJob } from './utils/aiJobs';
 
 const MEAL_REMINDER_ID = 1001;
 const TAB_ORDER = ['dashboard', 'log', 'history', 'program', 'fooddb'];
@@ -111,7 +111,8 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const [socialOpen, setSocialOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [otaState, setOtaState] = useState({ open: false, force: false, url: '', version: '', notes: '', is_apk: false });
+  const [pendingApplyJob, setPendingApplyJob] = useState(null);
+  const [otaState, setOtaState] = useState({ open: false, force: false, url: '', version: '', notes: '', is_apk: false, apkSize: 0 });
   // __APP_VERSION__ di-inject dari package.json oleh vite (lihat vite.config.js).
   const [currentVer, setCurrentVer] = useState(__APP_VERSION__);
 
@@ -124,6 +125,9 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         navigate(data.targetTab);
       } else {
         navigate('/log');
+      }
+      if (data?.type === 'ai_job_ready' || data?.type === 'ai_job_failed') {
+        setNotificationsOpen(true);
       }
     });
     return () => unsubPush?.();
@@ -185,6 +189,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
               notes: data.release_notes || 'Pembaruan baru tersedia.',
               force: !!data.is_forced,
               is_apk: !!data.is_apk,
+              apkSize: Number(data.apk_size) || 0,
             });
           } else {
             setOtaState(prev => ({ ...prev, open: false }));
@@ -221,15 +226,17 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     }).then(l => dlListener = l);
 
     let apkListener;
-    if (Capacitor.getPlatform() === 'android') {
+    if (Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('ApkInstaller')) {
       ApkInstaller.addListener('apkInstall', (info) => {
         if (info?.state === 'downloading') {
           setDownloadProgress(Math.round(info.percent || 0));
         } else if (info?.state === 'installing' || info?.state === 'prompt') {
           setDownloadProgress(100);
+        } else if (info?.state === 'success') {
+          setDownloadProgress(null);
         } else if (info?.state === 'failed') {
           setDownloadProgress(null);
-          showAlert(info?.message || 'Pemasangan APK dibatalkan atau gagal.', { title: 'Update Gagal' });
+          showAlert(info?.message || 'Pemasangan pembaruan dibatalkan atau gagal.', { title: 'Update Gagal' });
         }
       }).then(l => { apkListener = l; }).catch(() => {});
     }
@@ -245,23 +252,31 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
 
     const isApkRelease = otaState.is_apk || !otaState.url.toLowerCase().endsWith('.zip');
 
-    // Jalur In-App APK Installer (seperti doctoid): Pasang langsung dari dalam aplikasi
+    // Jalur In-App Installer (seperti doctoid): Pasang langsung dari dalam aplikasi
     if (isApkRelease) {
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+        if (!Capacitor.isPluginAvailable('ApkInstaller')) {
+          const ok = await showConfirm(
+            'Versi terpasang adalah biner lama yang belum mendukung pemasangan langsung di dalam aplikasi. Lanjutkan mengunduh versi terbaru? Jika muncul "App not installed", hapus aplikasi lama dulu lalu pasang kembali (data akun tetap aman di cloud).',
+            { title: 'Perlu Pemasangan Ulang', confirmText: 'Lanjutkan', cancelText: 'Nanti' }
+          );
+          if (ok) window.open(otaState.url, '_system');
+          return;
+        }
         setDownloadProgress(0);
         try {
-          const res = await ApkInstaller.install({ url: otaState.url });
+          const res = await ApkInstaller.install({ url: otaState.url, expectedSize: otaState.apkSize || -1 });
           if (res?.needsPermission) {
             setDownloadProgress(null);
-            showAlert('Android butuh izin untuk memasang pembaruan langsung. Silakan aktifkan "Izinkan dari sumber ini" pada layar setelan yang terbuka, lalu tekan Update lagi.', { title: 'Izin Diperlukan' });
+            await showAlert('Android memerlukan izin untuk memasang pembaruan langsung di dalam aplikasi. Aktifkan "Izinkan dari sumber ini" pada layar setelan yang terbuka, lalu tekan Update Sekarang lagi.', { title: 'Izin Diperlukan' });
             await ApkInstaller.openInstallSettings();
             return;
           }
           return;
         } catch (err) {
-          console.warn('ApkInstaller belum terpasang di APK lama, membuka lewat browser...', err);
+          console.error('[Updater] ApkInstaller gagal:', err);
           setDownloadProgress(null);
-          window.open(otaState.url, '_system');
+          showAlert('Gagal memulai pemasangan langsung. Periksa koneksi internetmu lalu coba lagi.', { title: 'Update Gagal' });
           return;
         }
       }
@@ -1284,6 +1299,8 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     mealPreps, saveMealPrepsFn,
     inboxItems,
     aiJobs,
+    pendingApplyJob,
+    onClearPendingApplyJob: () => setPendingApplyJob(null),
     customFoods, saveCustomFoodsFn,
     domusItems: domusItems.filter(i => dapurLocIds.has(i.locationId)),
     domusLocations: domusLocations.filter(isDapurLoc),
@@ -1303,7 +1320,9 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         theme={theme}
         lang={lang}
         isOffline={false}
+        user={user}
         logymUser={logymUser}
+        aiJobsCount={aiJobs.length}
         onOpenSocial={() => setSocialOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenNotifications={() => setNotificationsOpen(true)}
@@ -1393,11 +1412,19 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         />
       )}
 
-      {notificationsOpen && logymUser && (
+      {notificationsOpen && (logymUser || user) && (
         <NotificationPanel
           t={t}
           isDark={theme === 'dark'}
           user={logymUser}
+          aiJobs={aiJobs}
+          onApplyJob={(job) => {
+            setNotificationsOpen(false);
+            setPendingApplyJob(job);
+            navigate('/log');
+          }}
+          onRetryJob={(jobId) => retryLomealAiJob(jobId)}
+          onDismissJob={(jobId) => dismissLomealAiJob(jobId)}
           onClose={() => setNotificationsOpen(false)}
           onNotifClick={() => setNotificationsOpen(false)}
         />

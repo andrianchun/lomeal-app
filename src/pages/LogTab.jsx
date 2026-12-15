@@ -14,7 +14,7 @@ import { extractLyfitDay } from '../utils/lyfitSync';
 import { searchFoods, nutritionForAmount } from '../data/foodDatabase';
 import { MACRO_COLORS, statusFor } from '../theme';
 import { parseFoodText, analyzeSmartPhoto, compressImage, compressImageForAI, toDataUrl, PHOTO_KEEPSAKE, PHOTO_THUMB, humanizeAiError, sanitizeSmartPhotoResult, sanitizeFoodTextResult } from '../utils/aiFood';
-import { enqueueFoodPhotoJob, enqueueFoodTextJob, retryLomealAiJob, markLomealAiJobApplied, dismissLomealAiJob } from '../utils/aiJobs';
+import { enqueueFoodPhotoJob, enqueueFoodTextJob, markLomealAiJobApplied } from '../utils/aiJobs';
 import { makeEntry, checkAndCountAiUsage, refundAiUsage, subscribeDayPhotos, saveDayPhotos, uploadMealPhoto, getDayPhotos, dataUrlToBlob } from '../utils/foodLog';
 import { getLocalPatternCache, saveLocalPatternCache, checkGlobalPatternCache, saveGlobalPatternCache, runLocalNlpParse, cacheKey } from '../utils/nlpParser';
 import { deleteImageFromFirebase } from '../utils/storageLogym';
@@ -70,7 +70,7 @@ const COLORS = [
  * Date strip → quick stats + water tracker → Meal Grid 2 kolom (piring + ring
  * makro) → Smart Input Bar (chat NL / kamera / voice / manual presisi).
  */
-const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile, saveProfilePatch, daysMap, saveDay, customFoods, saveCustomFoodsFn, recipes, mealPreps, saveMealPrepsFn, domusItems, domusLocations, aiKey, aiJobs = [], showAlert, showConfirm, showToast, waterGoal,
+const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile, saveProfilePatch, daysMap, saveDay, customFoods, saveCustomFoodsFn, recipes, mealPreps, saveMealPrepsFn, domusItems, domusLocations, aiKey, aiJobs = [], pendingApplyJob, onClearPendingApplyJob, showAlert, showConfirm, showToast, waterGoal,
   chatText, setChatText, aiBusy, setAiBusy, aiAbortController, setAiAbortController, aiResult, setAiResult, aiTargetSession, setAiTargetSession, ensureMonth }) => {
 
   const todayYmd = getLocalYMD();
@@ -1298,6 +1298,12 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     }
   }, [aiJobs, aiResult?.isScanning, aiResult?.jobId]);
 
+  useEffect(() => {
+    if (!pendingApplyJob) return;
+    applyReadyJobToModal(pendingApplyJob);
+    onClearPendingApplyJob?.();
+  }, [pendingApplyJob]);
+
   const runPhotoScan = (file) => {
     if (!file || aiBusy) return;
 
@@ -1932,73 +1938,6 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
 
       {!isToday && selectedYmd > todayYmd && (
         <p className={`caption font-medium text-center mt-3 ${t.textMuted}`}>Mode Meal Prep — kamu sedang merencanakan makanan untuk tanggal ini.</p>
-      )}
-
-      {/* ===== INBOX PEMINDAIAN (Job Background & Analisis Ulang) ===== */}
-      {aiJobs.length > 0 && (
-        <div className={`mt-4 rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
-          <div className="px-4 py-3 border-b border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
-            <h3 className={`body-md font-bold ${t.textMain}`}>Inbox Pemindaian</h3>
-          </div>
-          <div className="divide-y divide-black/5 dark:divide-white/5">
-            {aiJobs.map((job) => {
-              const thumb = job.photoUrls?.[0];
-              const isWorking = job.status === 'queued' || job.status === 'processing';
-              const isReady = job.status === 'ready';
-              const isRetry = job.status === 'needs_retry';
-              const readyCount = job.result?.type === 'label' ? 1 : (job.result?.foods?.length || 0);
-              return (
-                <div key={job.id} className="p-4 flex items-center gap-3">
-                  {thumb ? (
-                    <img src={thumb} alt="Foto pemindaian" className="w-12 h-12 rounded-xl object-cover shrink-0 bg-black/5 dark:bg-white/5" />
-                  ) : null}
-                  <div className="flex-1 min-w-0">
-                    <p className={`body-md font-bold ${t.textMain} truncate`}>
-                      {job.text ? job.text : 'Pemindaian foto makanan'}
-                    </p>
-                    <p className={`text-base ${isRetry ? 'text-amber-500' : isReady ? 'text-emerald-500' : t.textMuted} mt-0.5`}>
-                      {isWorking
-                        ? 'Sedang diproses di server — aman jika aplikasi ditutup'
-                        : isReady
-                          ? `${readyCount} item siap ditinjau dan dicatat`
-                          : (job.failMessage || 'Pemindaian tertunda, silakan pindai ulang.')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isReady && (
-                      <button
-                        type="button"
-                        onClick={() => applyReadyJobToModal(job)}
-                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-500 text-white text-base font-bold active:scale-95 transition-transform"
-                      >
-                        Catat
-                      </button>
-                    )}
-                    {isRetry && (
-                      <button
-                        type="button"
-                        onClick={() => retryLomealAiJob(job.id)}
-                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-base font-bold active:scale-95 transition-transform"
-                      >
-                        Pindai Ulang
-                      </button>
-                    )}
-                    {!isWorking && (
-                      <button
-                        type="button"
-                        onClick={() => dismissLomealAiJob(job.id)}
-                        aria-label="Hapus dari inbox"
-                        className="min-w-[42px] min-h-[42px] rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform"
-                      >
-                        <X size={18} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
       )}
 
       {/* ===== WATER TRACKER (Mengambang di atas input bar) ===== */}

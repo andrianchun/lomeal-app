@@ -48,15 +48,38 @@ public class ApkInstallerPlugin extends Plugin {
                         confirmation = intent.getParcelableExtra(Intent.EXTRA_INTENT);
                     }
                     if (confirmation != null) {
-                        confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        ctx.startActivity(confirmation);
+                        try {
+                            if (getActivity() != null) {
+                                getActivity().startActivity(confirmation);
+                            } else {
+                                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                ctx.startActivity(confirmation);
+                            }
+                        } catch (Exception e) {
+                            confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            ctx.startActivity(confirmation);
+                        }
                     }
                     kirim("prompt", null);
                 } else if (status == PackageInstaller.STATUS_SUCCESS) {
                     kirim("success", null);
                 } else {
                     String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                    kirim("failed", msg != null ? msg : "Pemasangan dibatalkan");
+                    String friendlyMsg;
+                    if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                        friendlyMsg = "Pemasangan dibatalkan.";
+                    } else if (status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
+                        friendlyMsg = "Tanda tangan aplikasi lama tidak cocok dengan versi terbaru. Hapus aplikasi lama terlebih dahulu, lalu pasang versi terbaru (data akun tetap aman).";
+                    } else if (status == PackageInstaller.STATUS_FAILURE_STORAGE) {
+                        friendlyMsg = "Penyimpanan perangkat tidak cukup untuk memasang pembaruan.";
+                    } else if (status == PackageInstaller.STATUS_FAILURE_INVALID) {
+                        friendlyMsg = "Berkas pembaruan rusak atau tidak lengkap. Coba ulangi beberapa saat lagi.";
+                    } else if (msg != null && !msg.trim().isEmpty()) {
+                        friendlyMsg = msg;
+                    } else {
+                        friendlyMsg = "Pemasangan pembaruan dibatalkan atau gagal.";
+                    }
+                    kirim("failed", friendlyMsg);
                 }
             }
         };
@@ -137,6 +160,8 @@ public class ApkInstallerPlugin extends Plugin {
             }
         }
 
+        final long expectedSize = call.getData().optLong("expectedSize", -1L);
+
         JSObject ret = new JSObject();
         ret.put("needsPermission", false);
         call.resolve(ret);
@@ -149,6 +174,7 @@ public class ApkInstallerPlugin extends Plugin {
                 conn.setConnectTimeout(30000);
                 conn.setReadTimeout(60000);
                 conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("Accept-Encoding", "identity");
                 conn.connect();
 
                 int responseCode = conn.getResponseCode();
@@ -157,20 +183,23 @@ public class ApkInstallerPlugin extends Plugin {
                     return;
                 }
 
-                long total = conn.getContentLengthLong();
+                long contentLength = conn.getContentLengthLong();
+                long progressTotal = contentLength > 0 ? contentLength : (expectedSize > 0 ? expectedSize : -1L);
+                long sessionWriteLen = contentLength > 0 ? contentLength : -1L;
+
                 PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL
                 );
-                if (total > 0) {
-                    params.setSize(total);
+                if (progressTotal > 0) {
+                    params.setSize(progressTotal);
                 }
 
                 sessionId = installer.createSession(params);
                 session = installer.openSession(sessionId);
 
                 try (InputStream masuk = conn.getInputStream();
-                     OutputStream keluar = session.openWrite("lomeal", 0, total)) {
+                     OutputStream keluar = session.openWrite("lomeal", 0, sessionWriteLen)) {
                     byte[] buf = new byte[64 * 1024];
                     long terunduh = 0;
                     int terakhirLapor = -1;
@@ -178,12 +207,15 @@ public class ApkInstallerPlugin extends Plugin {
                     while ((n = masuk.read(buf)) >= 0) {
                         keluar.write(buf, 0, n);
                         terunduh += n;
-                        if (total > 0) {
-                            int persen = (int) ((terunduh * 100) / total);
-                            if (persen != terakhirLapor) {
-                                terakhirLapor = persen;
-                                kirimProgress(persen);
-                            }
+                        int persen;
+                        if (progressTotal > 0) {
+                            persen = (int) Math.min(99, (terunduh * 100) / progressTotal);
+                        } else {
+                            persen = (int) Math.min(95, (terunduh * 95) / (terunduh + 4L * 1024L * 1024L));
+                        }
+                        if (persen != terakhirLapor) {
+                            terakhirLapor = persen;
+                            kirimProgress(persen);
                         }
                     }
                     session.fsync(keluar);

@@ -102,6 +102,12 @@ if (apk) {
       fs.mkdirSync('dist/apk', { recursive: true });
     }
     fs.copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'dist/apk/lomeal-latest.apk');
+    const manifestPath = 'dist/ota/version.json';
+    if (fs.existsSync(manifestPath)) {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest.apk_size = fs.statSync('dist/apk/lomeal-latest.apk').size;
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    }
   }
   console.log('✓ APK rilis baru berhasil dikompilasi dan disalin ke public/apk & dist/apk\n');
 }

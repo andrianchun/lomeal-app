@@ -9,7 +9,7 @@ import { db } from '../firebase';
  * urutan Bell → Settings → Avatar Profil. Klik avatar = buka Social Hub
  * (sama seperti Logym: tombol profil = pintu masuk Sosial+Profil).
  */
-const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSettings, onOpenNotifications, soundEnabled, playSoundEffect }) => {
+const Header = ({ t, theme, lang, isOffline, user, logymUser, aiJobsCount = 0, onOpenSocial, onOpenSettings, onOpenNotifications, soundEnabled, playSoundEffect }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -17,6 +17,8 @@ const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSett
     const q = query(collection(db, 'logym_notifications'), where('toUserId', '==', logymUser.uid), where('read', '==', false), limit(100));
     return onSnapshot(q, (snap) => setUnreadCount(snap.docs.length));
   }, [logymUser]);
+
+  const totalBadge = unreadCount + aiJobsCount;
 
   return (
     <header
@@ -54,7 +56,7 @@ const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSett
           </span>
         )}
 
-        {logymUser && (
+        {(user || logymUser) && (
           <button
             type="button"
             onClick={() => { playSoundEffect?.('click', soundEnabled); onOpenNotifications?.(); }}
@@ -62,9 +64,9 @@ const Header = ({ t, theme, lang, isOffline, logymUser, onOpenSocial, onOpenSett
             aria-label={lang?.tr ? lang.tr('notifikasi', 'Notifikasi') : 'Notifikasi'}
           >
             <Bell size={22} strokeWidth={2} />
-            {unreadCount > 0 && (
+            {totalBadge > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[1.375rem] h-[1.375rem] px-1 bg-white text-green-700 text-xs font-bold tabular-nums leading-none rounded-full flex items-center justify-center ring-1 ring-black/5 z-10">
-                {unreadCount > 99 ? '99+' : unreadCount}
+                {totalBadge > 99 ? '99+' : totalBadge}
               </span>
             )}
           </button>
