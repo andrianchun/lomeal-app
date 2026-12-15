@@ -1,6 +1,6 @@
 # LOMEAL — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan:** `1.0.0`
+- **Versi Berjalan:** `1.0.1`
 - **Status Repo GitHub:** Terhubung ke `https://github.com/andrianchun/lomeal-app.git`
 
 ## Fitur Aktif
@@ -9,6 +9,10 @@
 - Komunitas social post, resep AI Coach Lomy, kamus TKPI & `globalPatternCache`
 - OTA Capgo + jembatan `update_0118.zip`, `RootErrorBoundary` & `TabErrorBoundary`
 - Sistem tema Dark/Light (`darkMode: 'class'`), lantai tipografi ≥16px, dan multi-bahasa penuh ID/EN (`useI18n` + `useDomPhraseTranslator`)
+
+## Rilis v1.0.1 (2026-12-15)
+- **Mesin Pemindaian & Rolling Terpadu (`_shared/aiCore`):** Rantai cepat (`3.5-flash` → `3.6-flash` → `3.5-flash-lite` → `3.1-flash-lite`, bebas `3.8-flash` & `2.5-flash-lite`), `thinkingConfig` rendah, `skipModel`, cooldown 429, timeout tegas, dan pesan tanpa label "AI".
+- **Antrean Latar Belakang & Notifikasi Push (`lomealProcessAiJob`):** Pemindaian foto & catatan tetap diproses di server walau app diminimize/ditutup, hasil & item tertunda masuk **Inbox Pemindaian** dengan tombol **Catat** / **Pindai Ulang**, serta push notifikasi FCM APK (`@capacitor/push-notifications`).
 
 ## Rilis v1.0.0 (2026-12-15)
 - **Pencarian Resep & Domus (`FoodPickerModal`):** Penambahan kolom pencarian pada tab **Resep** (nama resep & bahan) dan **Domus** (nama item) lengkap dengan empty-search state dan terjemahan EN (`src/locales/core.js`).
@@ -20,4 +24,4 @@
 - **Unslop UI/UX & i18n Logym Parity:** Tema Dark/Light `html.dark`, kunci scroll `html`+`body`, `:focus-visible`, sistem i18n ID/EN (`core.js`, `i18n.js`, `LanguageFlag.jsx`).
 
 ## Next / Pending
-- Pantau `https://lomeal.web.app/ota/version.json` dan uji OTA `v1.0.0` di APK/PWA.
+- Pantau `https://lomeal.web.app/ota/version.json` dan uji FCM push di perangkat Android nyata pada `v1.0.1`.

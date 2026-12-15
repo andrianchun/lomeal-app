@@ -13,7 +13,8 @@ import { computeDayTotals, addNutrition, EMPTY_NUTRITION, NUTRIENTS, MINIMUM_TAR
 import { extractLyfitDay } from '../utils/lyfitSync';
 import { searchFoods, nutritionForAmount } from '../data/foodDatabase';
 import { MACRO_COLORS, statusFor } from '../theme';
-import { parseFoodText, analyzeSmartPhoto, compressImage, compressImageForAI, toDataUrl, PHOTO_KEEPSAKE, PHOTO_THUMB, humanizeAiError } from '../utils/aiFood';
+import { parseFoodText, analyzeSmartPhoto, compressImage, compressImageForAI, toDataUrl, PHOTO_KEEPSAKE, PHOTO_THUMB, humanizeAiError, sanitizeSmartPhotoResult, sanitizeFoodTextResult } from '../utils/aiFood';
+import { enqueueFoodPhotoJob, enqueueFoodTextJob, retryLomealAiJob, markLomealAiJobApplied, dismissLomealAiJob } from '../utils/aiJobs';
 import { makeEntry, checkAndCountAiUsage, refundAiUsage, subscribeDayPhotos, saveDayPhotos, uploadMealPhoto, getDayPhotos, dataUrlToBlob } from '../utils/foodLog';
 import { getLocalPatternCache, saveLocalPatternCache, checkGlobalPatternCache, saveGlobalPatternCache, runLocalNlpParse, cacheKey } from '../utils/nlpParser';
 import { deleteImageFromFirebase } from '../utils/storageLogym';
@@ -69,7 +70,7 @@ const COLORS = [
  * Date strip → quick stats + water tracker → Meal Grid 2 kolom (piring + ring
  * makro) → Smart Input Bar (chat NL / kamera / voice / manual presisi).
  */
-const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile, saveProfilePatch, daysMap, saveDay, customFoods, saveCustomFoodsFn, recipes, mealPreps, saveMealPrepsFn, domusItems, domusLocations, aiKey, showAlert, showConfirm, showToast, waterGoal,
+const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile, saveProfilePatch, daysMap, saveDay, customFoods, saveCustomFoodsFn, recipes, mealPreps, saveMealPrepsFn, domusItems, domusLocations, aiKey, aiJobs = [], showAlert, showConfirm, showToast, waterGoal,
   chatText, setChatText, aiBusy, setAiBusy, aiAbortController, setAiAbortController, aiResult, setAiResult, aiTargetSession, setAiTargetSession, ensureMonth }) => {
 
   const todayYmd = getLocalYMD();
@@ -1045,7 +1046,28 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         if (quotaDeducted) refundAiUsage(user.uid); // dibatalin user — kuota dibalikin
         return;
       }
-      await showAlert(humanizeAiError(e, 'text'));
+      const isOutOfScope = e.code === 'OUT_OF_SCOPE' || e.message === 'OUT_OF_SCOPE';
+      let savedToInbox = false;
+      if (!isOutOfScope && user?.uid) {
+        try {
+          await enqueueFoodTextJob({
+            uid: user.uid,
+            text,
+            targetSession: aiTargetSession || detailSession || getNearestSessionId(),
+            ymd: selectedYmd,
+            customFoods,
+            initialStatus: 'needs_retry',
+            failCode: e.code || 'UNKNOWN',
+            failMessage: humanizeAiError(e, 'text', { savedToInbox: true }),
+            userApiKey: Array.isArray(aiKey) ? aiKey[0] : (aiKey || ''),
+          });
+          savedToInbox = true;
+          setChatText('');
+        } catch (saveErr) {
+          console.warn('Gagal simpan teks ke Inbox Pemindaian:', saveErr);
+        }
+      }
+      await showAlert(humanizeAiError(e, 'text', { savedToInbox }));
     } finally {
       setAiBusy(false);
       setAiAbortController(null);
@@ -1235,6 +1257,47 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     }));
   };
 
+  const applyReadyJobToModal = async (job) => {
+    if (!job) return;
+    const sanitized = job.kind === 'food_text'
+      ? sanitizeFoodTextResult(job.result, customFoods)
+      : sanitizeSmartPhotoResult(job.result);
+    const items = sanitized.type === 'label' ? [labelToItem(sanitized)] : (sanitized.foods || []);
+    const targetSession = job.meta?.targetSession || detailSession || getNearestSessionId();
+
+    if (items.length > 0) {
+      setAiTargetSession(targetSession);
+      setAiResult({
+        foods: withBase(items),
+        photoDataUrl: job.photoUrls?.[0] || aiResult?.photoDataUrl || null,
+        photoFile: aiResult?.jobId === job.id ? aiResult.photoFile : null,
+        isOcr: sanitized.type === 'label',
+        photoId: job.meta?.photoId || aiResult?.photoId || job.id,
+        time: new Date().toTimeString().slice(0, 5),
+        isScanning: false,
+        jobId: job.id,
+      });
+    } else {
+      setAiResult(null);
+      scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
+      await markLomealAiJobApplied(job.id);
+      await showAlert('Lomy belum mengenali makanan pada pemindaian ini. Silakan catat manual atau kirim ulang foto yang lebih jelas.');
+    }
+  };
+
+  useEffect(() => {
+    if (!aiResult?.isScanning || !aiResult?.jobId) return;
+    const job = aiJobs.find((j) => j.id === aiResult.jobId);
+    if (!job) return;
+    if (job.status === 'ready') {
+      applyReadyJobToModal(job);
+    } else if (job.status === 'needs_retry') {
+      setAiResult(null);
+      scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
+      showAlert(job.failMessage || humanizeAiError(job.failCode || 'UNKNOWN', 'photo', { savedToInbox: true }));
+    }
+  }, [aiJobs, aiResult?.isScanning, aiResult?.jobId]);
+
   const runPhotoScan = (file) => {
     if (!file || aiBusy) return;
 
@@ -1256,10 +1319,10 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       photoId,
       time: new Date().toTimeString().slice(0, 5),
       isScanning: true,
+      jobId: null,
     });
 
-    // Jalankan pengecekan kuota & analisis AI di background dengan jeda 200ms
-    // agar render modal & foto 100% mulus tanpa frame drop
+    // Unggah foto & antrekan job ke server agar tetap jalan meski app diminimize / ditutup
     setTimeout(() => {
       (async () => {
         if (!(await guardAi())) {
@@ -1274,73 +1337,45 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         setAiBusy(true);
         await acquireAiWakeLock();
 
-        let photoDataUrl = localPreviewUrl;
-
         try {
-          const { base64, dataUrl, mimeType } = await compressImageForAI(file);
-          photoDataUrl = dataUrl;
-          const res = await analyzeSmartPhoto(aiKey, base64, mimeType, controller.signal);
-          
-          let items = [];
-          if (res.type === 'label') {
-             items = [labelToItem(res)];
-          } else {
-             items = res.foods || [];
-          }
-          
-          if (items.length) {
-             setAiResult({
-               foods: withBase(items),
-               photoDataUrl: dataUrl,
-               photoFile: file,
-               isOcr: res.type === 'label',
-               photoId,
-               time: new Date().toTimeString().slice(0, 5),
-               isScanning: false,
-             });
-
-             sendLocalNotification({
-               title: 'Analisis Gizi Berhasil',
-               body: 'Ketuk untuk melihat detailnya',
-               extra: { type: 'ai_scan_done', targetSession, ymd: selectedYmd, targetTab: '/log' }
-             });
-          } else {
-             // Jika AI tidak mengenali makanan, segera tutup modal dan simpan foto ke sesi di background
-             setAiResult(null);
-             scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
-             addPhoto(targetSession, file, photoId).then(() => {
-               setDetailSession(targetSession);
-             }).catch((saveErr) => {
-               console.warn('Gagal simpan foto:', saveErr);
-             });
-             await showAlert('Lomy tidak mengenali makanan di foto. Foto tetap disimpan di sesi makanan agar kamu bisa mengisi manual atau coba hitung ulang nanti.');
-          }
+          const { jobId, dataUrl } = await enqueueFoodPhotoJob({
+            uid: user.uid,
+            file,
+            targetSession,
+            ymd: selectedYmd,
+            photoId,
+            userApiKey: Array.isArray(aiKey) ? aiKey[0] : (aiKey || ''),
+          });
+          if (controller.signal.aborted) return;
+          setAiResult((prev) =>
+            prev && prev.isScanning && prev.photoId === photoId
+              ? { ...prev, jobId, photoDataUrl: dataUrl || prev.photoDataUrl }
+              : prev,
+          );
         } catch (e) {
-          // Segera tutup modal scanning agar layar tidak stuck/menggantung
           setAiResult(null);
           scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
 
           if (e.name === 'AbortError') {
             return refundAiUsage(user.uid);
           }
-          console.error('[runPhotoScan error]', e);
+          console.error('[runPhotoScan enqueue error]', e);
 
-          // JIKA GAGAL: Fotonya disimpan ke sesi di background tanpa memblokir penutupan modal
-          addPhoto(targetSession, photoDataUrl || file, photoId).then(() => {
+          // Fallback simpan foto ke sesi agar tidak hilang
+          addPhoto(targetSession, file, photoId).then(() => {
             setDetailSession(targetSession);
           }).catch((saveErr) => {
-            console.warn('Gagal menyimpan foto ke sesi saat scan gagal:', saveErr);
+            console.warn('Gagal menyimpan foto ke sesi:', saveErr);
           });
 
-          const sessionName = activeSessions.find(s => s.id === targetSession)?.label || 'sesi';
+          const sessionName = activeSessions.find((s) => s.id === targetSession)?.label || 'sesi';
           sendLocalNotification({
             title: 'Pemindaian Foto Tertunda',
-            body: `Foto telah disimpan ke ${sessionName}. Ketuk untuk membuka dan analisis ulang saat siap.`,
-            extra: { type: 'ai_scan_failed', targetSession, ymd: selectedYmd, targetTab: '/log' }
+            body: `Foto telah disimpan ke ${sessionName}. Ketuk untuk analisis ulang saat sinyal stabil.`,
+            extra: { type: 'ai_scan_failed', targetSession, ymd: selectedYmd, targetTab: '/log' },
           });
 
-          const friendlyErr = humanizeAiError(e, 'photo');
-          showAlert(friendlyErr);
+          showAlert(humanizeAiError(e, 'photo'));
         } finally {
           releaseAiWakeLock();
           setAiBusy(false);
@@ -1348,7 +1383,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
         }
       })();
-    }, 200);
+    }, 150);
   };
 
   const isConfirmingAiRef = useRef(false);
@@ -1402,9 +1437,28 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       sessionTimes[aiTargetSession] = newEntries[0].time;
       newDay.sessionTimes = sessionTimes;
     }
-    // Foto ikut disimpan (nambah, gak nimpa). Prioritaskan photoDataUrl (in-memory)
-    // agar kebal dari kadaluwarsa izin Android content:// URI saat proses unggah file/galeri.
-    if (photoId) addPhoto(aiTargetSession, photoDataUrl || photoFile, photoId);
+    // Foto ikut disimpan (nambah, gak nimpa). Jika berasal dari job Storage (https://),
+    // tautkan langsung tanpa mengunggah ulang.
+    if (photoId) {
+      if (!photoFile && typeof photoDataUrl === 'string' && photoDataUrl.startsWith('http')) {
+        writePhotos(aiTargetSession, [
+          ...storedPhotos(aiTargetSession).filter((p) => p.id !== photoId),
+          {
+            id: photoId,
+            url: photoDataUrl,
+            originalUrl: photoDataUrl,
+            thumbUrl: photoDataUrl,
+            originalThumbUrl: photoDataUrl,
+            time: aiResult.time || new Date().toTimeString().slice(0, 5),
+          },
+        ]).catch(() => {});
+      } else {
+        addPhoto(aiTargetSession, photoDataUrl || photoFile, photoId);
+      }
+    }
+    if (aiResult.jobId) {
+      markLomealAiJobApplied(aiResult.jobId);
+    }
     
     // Simpan ke DB Custom jika dicentang — LEWATI yang namanya sudah ada (di database bawaan
     // maupun custom). Dulu tiap catatan selalu bikin entri baru, jadi "matcha latte" numpuk
@@ -1880,6 +1934,73 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         <p className={`caption font-medium text-center mt-3 ${t.textMuted}`}>Mode Meal Prep — kamu sedang merencanakan makanan untuk tanggal ini.</p>
       )}
 
+      {/* ===== INBOX PEMINDAIAN (Job Background & Analisis Ulang) ===== */}
+      {aiJobs.length > 0 && (
+        <div className={`mt-4 rounded-3xl border ${t.border} ${t.bgCard} overflow-hidden`}>
+          <div className="px-4 py-3 border-b border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
+            <h3 className={`body-md font-bold ${t.textMain}`}>Inbox Pemindaian</h3>
+          </div>
+          <div className="divide-y divide-black/5 dark:divide-white/5">
+            {aiJobs.map((job) => {
+              const thumb = job.photoUrls?.[0];
+              const isWorking = job.status === 'queued' || job.status === 'processing';
+              const isReady = job.status === 'ready';
+              const isRetry = job.status === 'needs_retry';
+              const readyCount = job.result?.type === 'label' ? 1 : (job.result?.foods?.length || 0);
+              return (
+                <div key={job.id} className="p-4 flex items-center gap-3">
+                  {thumb ? (
+                    <img src={thumb} alt="Foto pemindaian" className="w-12 h-12 rounded-xl object-cover shrink-0 bg-black/5 dark:bg-white/5" />
+                  ) : null}
+                  <div className="flex-1 min-w-0">
+                    <p className={`body-md font-bold ${t.textMain} truncate`}>
+                      {job.text ? job.text : 'Pemindaian foto makanan'}
+                    </p>
+                    <p className={`text-base ${isRetry ? 'text-amber-500' : isReady ? 'text-emerald-500' : t.textMuted} mt-0.5`}>
+                      {isWorking
+                        ? 'Sedang diproses di server — aman jika aplikasi ditutup'
+                        : isReady
+                          ? `${readyCount} item siap ditinjau dan dicatat`
+                          : (job.failMessage || 'Pemindaian tertunda, silakan pindai ulang.')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isReady && (
+                      <button
+                        type="button"
+                        onClick={() => applyReadyJobToModal(job)}
+                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-500 text-white text-base font-bold active:scale-95 transition-transform"
+                      >
+                        Catat
+                      </button>
+                    )}
+                    {isRetry && (
+                      <button
+                        type="button"
+                        onClick={() => retryLomealAiJob(job.id)}
+                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-base font-bold active:scale-95 transition-transform"
+                      >
+                        Pindai Ulang
+                      </button>
+                    )}
+                    {!isWorking && (
+                      <button
+                        type="button"
+                        onClick={() => dismissLomealAiJob(job.id)}
+                        aria-label="Hapus dari inbox"
+                        className="min-w-[42px] min-h-[42px] rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center active:scale-95 transition-transform"
+                      >
+                        <X size={18} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ===== WATER TRACKER (Mengambang di atas input bar) ===== */}
       <div id="floating-rack" className="fixed left-0 right-0 z-30 pointer-events-none px-3 transition-opacity duration-200" style={{ bottom: 'calc(180px + env(safe-area-inset-bottom, 20px))' }}>
          <div className="max-w-2xl mx-auto flex justify-end pointer-events-none">
@@ -2151,7 +2272,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       {aiResult && (
         <div id="ai-result-sheet" className="fixed inset-0 z-50 flex items-center justify-center p-4 no-swipe bg-black/60 backdrop-blur-sm"
           onClick={() => {
-            if (aiResult.isScanning && aiAbortController) {
+            if (aiResult.isScanning && !aiResult.jobId && aiAbortController) {
               aiAbortController.abort();
             }
             setAiResult(null);
@@ -2211,6 +2332,9 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                     </div>
                     <p className={`caption ${t.textMuted} text-center`}>
                       Mengenali bahan, porsi, dan estimasi gizi…
+                    </p>
+                    <p className={`text-base ${t.textMuted} text-center`}>
+                      Diproses di server — aman jika aplikasi ditutup.
                     </p>
                   </div>
                 </div>
@@ -2451,11 +2575,11 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           {/* PINNED FOOTER: TOMBOL BATAL & SIMPAN */}
           <div className={`p-3.5 border-t ${theme === 'dark' ? 'border-white/10' : 'border-black/10'} bg-black/5 dark:bg-white/5 shrink-0`}>
             {aiResult.isScanning ? (
-              /* Saat scanning: Hanya tombol Batal yang bersih */
+              /* Saat scanning: Jika sudah masuk antrean server, menutup modal membiarkan proses tetap berjalan */
               <button
                 type="button"
                 onClick={() => {
-                  if (aiAbortController) {
+                  if (!aiResult.jobId && aiAbortController) {
                     aiAbortController.abort();
                   }
                   setAiResult(null);
@@ -2463,7 +2587,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                 }}
                 className={`w-full py-3 rounded-2xl ${t.bgSunken} ${t.textMuted} hover:${t.textMain} font-bold body-md active:scale-95 transition-all text-center cursor-pointer`}
               >
-                Batal
+                {aiResult.jobId ? 'Lanjutkan di Latar' : 'Batal'}
               </button>
             ) : (
               /* Saat hasil siap: Grid Batal & Simpan */

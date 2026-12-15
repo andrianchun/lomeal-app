@@ -36,7 +36,9 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import useDialog from './hooks/useDialog';
 import useToast from './hooks/useToast';
 import { clearAll as clearAllBackCloseables, closeTopModal } from './utils/backCloseStack';
-import { initNotificationChannels, requestNotificationPermission } from './utils/notifications';
+import { initNotificationChannels, requestNotificationPermission, sendLocalNotification } from './utils/notifications';
+import { registerFcmToken, setupPushNotificationListener } from './utils/fcmPush';
+import { subscribeLomealAiJobs } from './utils/aiJobs';
 
 const MEAL_REMINDER_ID = 1001;
 const TAB_ORDER = ['dashboard', 'log', 'history', 'program', 'fooddb'];
@@ -101,6 +103,10 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   }, [location.pathname, navigate]);
   const { dialog, showAlert, showConfirm, showPrompt } = useDialog(theme === 'dark');
   const { toastPortal, showToast } = useToast(theme === 'dark');
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   const [socialOpen, setSocialOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -109,11 +115,24 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   // __APP_VERSION__ di-inject dari package.json oleh vite (lihat vite.config.js).
   const [currentVer, setCurrentVer] = useState(__APP_VERSION__);
 
-  // Inisialisasi channel notifikasi prioritas tinggi & izin notifikasi Android/Web
+  // Inisialisasi channel notifikasi prioritas tinggi, izin notifikasi, & listener push tap
   useEffect(() => {
     initNotificationChannels();
     requestNotificationPermission().catch(() => {});
-  }, []);
+    const unsubPush = setupPushNotificationListener((data) => {
+      if (data?.targetTab) {
+        navigate(data.targetTab);
+      } else {
+        navigate('/log');
+      }
+    });
+    return () => unsubPush?.();
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    registerFcmToken(db, user.uid, 'lomeal');
+  }, [user?.uid]);
 
   useEffect(() => {
     const isNative = Capacitor.isNativePlatform();
@@ -624,6 +643,9 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
   const [mealPreps, setMealPreps] = useState([]);
   const [customFoods, setCustomFoods] = useState([]);
   const [inboxItems, setInboxItems] = useState([]);
+  const [aiJobs, setAiJobs] = useState([]);
+  const prevJobStatusRef = useRef(new Map());
+  const notifiedJobIdsRef = useRef(new Set());
 
   // --- Domus Inventory ---
   const [domusItems, setDomusItems] = useState([]);
@@ -653,13 +675,50 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     const unsub4 = subscribeDomusItems(user.uid, setDomusItems);
     const unsub5 = subscribeDomusLocations(user.uid, setDomusLocations);
     const unsub6 = subscribeInbox(user.uid, setInboxItems);
+    const unsub7 = subscribeLomealAiJobs(user.uid, (jobs) => {
+      setAiJobs(jobs);
+      const prevMap = prevJobStatusRef.current;
+      jobs.forEach((job) => {
+        const prevStatus = prevMap.get(job.id);
+        const wasActive = prevStatus === 'queued' || prevStatus === 'processing';
+        if (wasActive && !notifiedJobIdsRef.current.has(job.id)) {
+          if (job.status === 'ready') {
+            notifiedJobIdsRef.current.add(job.id);
+            if (pathnameRef.current !== '/log') {
+              showToastRef.current('Pemindaian makanan selesai, cek di tab Catat.', 'success');
+            }
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+              sendLocalNotification({
+                title: 'Pemindaian Makanan Selesai',
+                body: 'Ketuk untuk meninjau dan mencatat makananmu.',
+                extra: { type: 'ai_job_ready', jobId: job.id, targetTab: '/log' },
+              });
+            }
+          } else if (job.status === 'needs_retry') {
+            notifiedJobIdsRef.current.add(job.id);
+            if (pathnameRef.current !== '/log') {
+              showToastRef.current(job.failMessage || 'Pemindaian tertunda, tersimpan di Inbox.', 'error');
+            }
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+              sendLocalNotification({
+                title: 'Pemindaian Tertunda',
+                body: job.failMessage || 'Disimpan ke Inbox agar bisa dipindai ulang.',
+                extra: { type: 'ai_job_failed', jobId: job.id, targetTab: '/log' },
+              });
+            }
+          }
+        }
+        prevMap.set(job.id, job.status);
+      });
+    });
     unsubsRef.current.recipes = unsub1;
     unsubsRef.current.customFoods = unsub2;
     unsubsRef.current.mealPreps = unsub3;
     unsubsRef.current.domusItems = unsub4;
     unsubsRef.current.domusLocations = unsub5;
     unsubsRef.current.inboxItems = unsub6;
-    return () => { unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); };
+    unsubsRef.current.aiJobs = unsub7;
+    return () => { unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); unsub6(); unsub7(); };
   }, [user]);
 
   // Share resep ke Social Feed (post type:'recipe').
@@ -1224,6 +1283,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
     recipes, saveRecipesFn,
     mealPreps, saveMealPrepsFn,
     inboxItems,
+    aiJobs,
     customFoods, saveCustomFoodsFn,
     domusItems: domusItems.filter(i => dapurLocIds.has(i.locationId)),
     domusLocations: domusLocations.filter(isDapurLoc),
@@ -1264,7 +1324,7 @@ const AppContent = ({ user, profile, logymUser, onLogout }) => {
         lang={lang}
         activeTab={path}
         setActiveTab={setActiveTab}
-        aiBusy={aiBusy}
+        aiBusy={aiBusy || aiJobs.some((j) => j.status === 'queued' || j.status === 'processing')}
         hasPendingAiResult={!!aiResult && !aiResult.isScanning && (aiResult.foods?.length || 0) > 0}
       />
 
