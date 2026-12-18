@@ -4,6 +4,7 @@ const admin = require('firebase-admin');
 const {
   GEMINI_MODEL_CHAINS,
   callGeminiSmart,
+  extractJsonObject,
   humanizeAiError,
   sendJobPushNotification,
 } = require('./aiCore.cjs');
@@ -59,17 +60,6 @@ function buildChain(preferredModel, isFast = true) {
   return [hit, ...base.filter((e) => e.model !== preferredModel)];
 }
 
-function extractJsonObject(rawText) {
-  const cleaned = String(rawText || '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-  let jsonStr = cleaned || '{}';
-  const firstBrace = jsonStr.indexOf('{');
-  const lastBrace = jsonStr.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    jsonStr = jsonStr.slice(firstBrace, lastBrace + 1);
-  }
-  return JSON.parse(jsonStr);
-}
-
 // ---------- Provider callers (server-side: tanpa masalah CORS) ----------
 
 async function callGooglePool(keys, model, systemPrompt, contents, tools = null, responseMimeType = null, priorityKeys = []) {
@@ -83,9 +73,10 @@ async function callGooglePool(keys, model, systemPrompt, contents, tools = null,
     chain,
     responseMimeType,
     tools,
-    generationConfig: isFast ? { temperature: 0, topP: 0.1 } : { temperature: 0.7 },
+    generationConfig: isFast ? { temperature: 0, topP: 0.1, maxOutputTokens: 4096 } : { temperature: 0.7 },
     perAttemptTimeoutMs: 14000,
     totalBudgetMs: 38000,
+    validateResponse: responseMimeType === 'application/json' ? (text) => Boolean(extractJsonObject(text)) : null,
   });
   return res.text;
 }
@@ -393,9 +384,10 @@ exports.lomealProcessAiJob = functions
         contents: [{ parts }],
         chain: GEMINI_MODEL_CHAINS.fast,
         responseMimeType: 'application/json',
-        generationConfig: { temperature: 0, topP: 0.1 },
+        generationConfig: { temperature: 0, topP: 0.1, maxOutputTokens: 4096 },
         perAttemptTimeoutMs: 15000,
         totalBudgetMs: 40000,
+        validateResponse: (text) => Boolean(extractJsonObject(text)),
       });
 
       const parsed = extractJsonObject(aiRes.text);

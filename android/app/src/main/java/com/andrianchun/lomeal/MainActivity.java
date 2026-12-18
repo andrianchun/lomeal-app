@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(LomealHealthPlugin.class);
     registerPlugin(ApkInstallerPlugin.class);
+    registerPlugin(MediaSavePlugin.class);
     super.onCreate(savedInstanceState);
 
     // WebView TIDAK meneruskan setelan "Ukuran font" Android ke halaman kecuali textZoom

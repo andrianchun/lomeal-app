@@ -3,7 +3,7 @@ import { X, Timer, ChefHat, Camera, Loader2, Share2, Utensils, Refrigerator, Che
 import { formatClock, MEAL_SESSIONS } from '../data/constants';
 import { STATUS } from '../theme';
 import { compressImage, PHOTO_KEEPSAKE } from '../utils/aiFood';
-import { uploadRecipePhoto } from '../utils/foodLog';
+import { uploadRecipePhoto, humanizePhotoError } from '../utils/foodLog';
 import { PillTabs, CheckBox } from './RecipeBits';
 import useCookTimers, { clearCookSession } from '../hooks/useCookTimers';
 import useBackClose from '../hooks/useBackClose';
@@ -61,7 +61,7 @@ const CookingSession = ({ t, theme, user, recipe, servings, domusLocations, soun
         setPhotoUrls((p) => [...p, url]);
       }
     } catch (err) {
-      showToast?.(`Gagal unggah foto: ${err.message}`, { type: 'error' });
+      showToast?.(humanizePhotoError(err, 'Foto belum berhasil diunggah. Coba lagi beberapa saat lagi.'), { type: 'error' });
     } finally {
       setUploading(false);
     }

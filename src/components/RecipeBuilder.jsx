@@ -5,7 +5,7 @@ import { EMPTY_NUTRITION, addNutrition, scaleNutrition, NUTRIENTS } from '../dat
 import { heroForRecipe } from '../data/constants';
 import { compressImage, PHOTO_KEEPSAKE, PHOTO_THUMB } from '../utils/aiFood';
 import { URT_DICTIONARY } from '../utils/urtMapping';
-import { uploadRecipePhoto } from '../utils/foodLog';
+import { uploadRecipePhoto, humanizePhotoError } from '../utils/foodLog';
 import { STATUS } from '../theme';
 import { PillTabs } from './RecipeBits';
 import { matchDomusItem } from '../utils/domusSync';
@@ -62,7 +62,7 @@ const RecipeBuilder = ({ t, theme, user, editing, setEditing, customFoods, domus
         ...c, steps: c.steps.map((s, si) => (si === target.si ? { ...s, photoUrl: url } : s)),
       }));
     } catch (err) {
-      showToast?.(`Gagal unggah foto: ${err.message}`, { type: 'error' });
+      showToast?.(humanizePhotoError(err, 'Foto belum berhasil diunggah. Coba lagi beberapa saat lagi.'), { type: 'error' });
     } finally {
       setUploading(null);
     }

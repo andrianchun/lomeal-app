@@ -15,7 +15,7 @@ import { searchFoods, nutritionForAmount } from '../data/foodDatabase';
 import { MACRO_COLORS, statusFor } from '../theme';
 import { parseFoodText, analyzeSmartPhoto, compressImage, compressImageForAI, toDataUrl, PHOTO_KEEPSAKE, PHOTO_THUMB, humanizeAiError, sanitizeSmartPhotoResult, sanitizeFoodTextResult } from '../utils/aiFood';
 import { enqueueFoodPhotoJob, enqueueFoodTextJob, markLomealAiJobApplied } from '../utils/aiJobs';
-import { makeEntry, checkAndCountAiUsage, refundAiUsage, subscribeDayPhotos, saveDayPhotos, uploadMealPhoto, getDayPhotos, dataUrlToBlob } from '../utils/foodLog';
+import { makeEntry, checkAndCountAiUsage, refundAiUsage, subscribeDayPhotos, saveDayPhotos, uploadMealPhoto, getDayPhotos, dataUrlToBlob, humanizePhotoError } from '../utils/foodLog';
 import { getLocalPatternCache, saveLocalPatternCache, checkGlobalPatternCache, saveGlobalPatternCache, runLocalNlpParse, cacheKey } from '../utils/nlpParser';
 import { deleteImageFromFirebase } from '../utils/storageLogym';
 import { isNativeApp } from '../utils/nativeCamera';
@@ -393,7 +393,21 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
   // dan thumbnail ~30KB (dipakai kartu sesi & strip). Tanpa thumb, tiap kartu menarik berkas
   // arsip penuh dan sehari dengan 5 foto habis ~2MB kuota tiap dibuka.
   const uploadPhotoPair = async (sessionId, source) => {
-    const blob = typeof source === 'string' ? dataUrlToBlob(source) : source;
+    let blob;
+    if (typeof source === 'string') {
+      if (source.startsWith('data:')) {
+        blob = dataUrlToBlob(source);
+      } else {
+        const res = await fetch(source);
+        if (!res.ok) throw new Error(`Gagal memuat gambar (HTTP ${res.status})`);
+        blob = await res.blob();
+      }
+    } else {
+      blob = source;
+    }
+    if (!(blob instanceof Blob)) {
+      throw new Error('Berkas foto tidak valid.');
+    }
     const [full, thumb] = await Promise.all([
       compressImage(blob, PHOTO_KEEPSAKE),
       compressImage(blob, PHOTO_THUMB),
@@ -409,6 +423,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
   const dropFiles = (...urls) => [...new Set(urls.filter(Boolean))].forEach(deleteImageFromFirebase);
 
   const pendingPhotoUploadsRef = useRef(new Set());
+  const pendingDetailItemIdsRef = useRef(null);
 
   // Foto langsung kelihatan detik itu juga lewat object URL lokal — kompresi (~1 detik untuk
   // foto belasan MP) dan upload jalan di belakang. Preview disimpan terpisah dari daftar
@@ -453,7 +468,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         { id: tempId, url, originalUrl: url, thumbUrl, originalThumbUrl: thumbUrl, time: new Date().toTimeString().slice(0, 5) },
       ]);
     } catch (e) {
-      showAlert(`Gagal menyimpan foto: ${e.message}`);
+      showAlert(humanizePhotoError(e));
     } finally {
       pendingPhotoUploadsRef.current.delete(uploadKey);
       setPendingPhotos((prev) => ({ ...prev, [sessionId]: (prev[sessionId] || []).filter((p) => p.id !== tempId) }));
@@ -471,14 +486,14 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     inputRef?.current?.click();
   };
 
-  // Bagikan foto via Web Share API atau salin ke clipboard (Anti-IDM, tanpa memicu unduhan browser).
+  // Simpan ke galeri / bagikan via native MediaSave, File System Access API, Web Share API, atau clipboard (Anti-IDM).
   const shareOrCopyPhoto = async (sessionId, photo) => {
     try {
       const targetUrl = photo?.originalUrl || photo?.url;
       if (!targetUrl) throw new Error('URL foto tidak ditemukan');
 
       let blob;
-      if (targetUrl.startsWith('data:')) {
+      if (targetUrl.startsWith('data:') || targetUrl.startsWith('blob:')) {
         const res = await fetch(targetUrl);
         blob = await res.blob();
       } else {
@@ -512,50 +527,112 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         }
       }
 
-      const fileName = `lomeal-${selectedYmd || 'foto'}-${sessionId || 'makanan'}-${Date.now().toString().slice(-4)}.webp`;
-      if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+      const safeMime = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/webp';
+      const convertBlobTo = (srcBlob, targetMime, quality = 0.95) =>
+        new Promise((resolve, reject) => {
+          const objUrl = URL.createObjectURL(srcBlob);
+          const img = new window.Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = img.naturalWidth || img.width;
+              canvas.height = img.naturalHeight || img.height;
+              canvas.getContext('2d').drawImage(img, 0, 0);
+              canvas.toBlob((b) => {
+                URL.revokeObjectURL(objUrl);
+                if (b) resolve(b);
+                else reject(new Error(`Gagal mengonversi gambar ke ${targetMime}`));
+              }, targetMime, quality);
+            } catch (err) {
+              URL.revokeObjectURL(objUrl);
+              reject(err);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('Gagal memuat gambar untuk dikonversi'));
+          };
+          img.src = objUrl;
+        });
+
+      const stamp = Date.now().toString().slice(-4);
+      const baseName = `lomeal-${selectedYmd || 'foto'}-${sessionId || 'makanan'}-${stamp}`;
+      const extFromMime = (m) => (m === 'image/png' ? 'png' : m === 'image/jpeg' ? 'jpg' : 'webp');
+
+      // 1. Native Android APK: simpan langsung ke Galeri (Pictures/LoMeal) via MediaSavePlugin
+      const nativeMediaSave = typeof window !== 'undefined' && isNativeApp() ? window.Capacitor?.Plugins?.MediaSave : null;
+      if (nativeMediaSave && typeof nativeMediaSave.saveImage === 'function') {
         try {
-          const file = new File([blob], fileName, { type: blob.type || 'image/webp' });
-          if (navigator.canShare?.({ files: [file] })) {
-            await navigator.share({ files: [file], title: 'Foto Makanan LoMeal' });
-            showToast?.('Foto siap dibagikan');
-            return;
+          const jpgBlob = safeMime === 'image/jpeg' || safeMime === 'image/png'
+            ? blob
+            : await convertBlobTo(blob, 'image/jpeg', 0.95);
+          const outMime = jpgBlob.type || 'image/jpeg';
+          const base64Data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+            reader.onerror = () => reject(new Error('Gagal membaca berkas foto'));
+            reader.readAsDataURL(jpgBlob);
+          });
+          await nativeMediaSave.saveImage({
+            base64: base64Data,
+            mimeType: outMime,
+            fileName: `${baseName}.${extFromMime(outMime)}`,
+          });
+          showToast?.('Foto disimpan ke galeri');
+          return;
+        } catch (nativeErr) {
+          console.warn('Native MediaSave failed, falling back:', nativeErr);
+        }
+      }
+
+      // 2. Web Share API (coba mime asli, lalu fallback JPEG/PNG karena banyak Android sheet menolak WebP)
+      if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+        const candidates = [new File([blob], `${baseName}.${extFromMime(safeMime)}`, { type: safeMime })];
+        if (safeMime === 'image/webp') {
+          try {
+            const jpgBlob = await convertBlobTo(blob, 'image/jpeg', 0.95);
+            candidates.push(new File([jpgBlob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+          } catch (_) {}
+        }
+        for (const file of candidates) {
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], title: 'Foto Makanan LoMeal' });
+              showToast?.('Foto siap dibagikan atau disimpan');
+              return;
+            } catch (shareErr) {
+              if (shareErr?.name === 'AbortError') return;
+            }
           }
-        } catch (shareErr) {
-          if (shareErr?.name === 'AbortError') return;
+        }
+      }
+
+      // 3. Desktop File System Access API (simpan langsung tanpa memicu IDM / <a download>)
+      if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
+        try {
+          const jpgBlob = safeMime === 'image/png' || safeMime === 'image/jpeg'
+            ? blob
+            : await convertBlobTo(blob, 'image/jpeg', 0.95);
+          const outMime = jpgBlob.type || 'image/jpeg';
+          const ext = extFromMime(outMime);
+          const handle = await window.showSaveFilePicker({
+            suggestedName: `${baseName}.${ext}`,
+            types: [{ description: 'Gambar', accept: { [outMime]: [`.${ext}`] } }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(jpgBlob);
+          await writable.close();
+          showToast?.('Foto berhasil disimpan');
+          return;
+        } catch (pickerErr) {
+          if (pickerErr?.name === 'AbortError') return;
+          console.warn('showSaveFilePicker failed, falling back to clipboard:', pickerErr);
         }
       }
 
       try {
         if (typeof navigator !== 'undefined' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-          let pngBlob = blob;
-          if (blob.type !== 'image/png') {
-            pngBlob = await new Promise((resolve, reject) => {
-              const objUrl = URL.createObjectURL(blob);
-              const img = new window.Image();
-              img.onload = () => {
-                try {
-                  const canvas = document.createElement('canvas');
-                  canvas.width = img.naturalWidth || img.width;
-                  canvas.height = img.naturalHeight || img.height;
-                  canvas.getContext('2d').drawImage(img, 0, 0);
-                  canvas.toBlob((b) => {
-                    URL.revokeObjectURL(objUrl);
-                    if (b) resolve(b);
-                    else reject(new Error('Gagal mengonversi gambar ke PNG'));
-                  }, 'image/png');
-                } catch (err) {
-                  URL.revokeObjectURL(objUrl);
-                  reject(err);
-                }
-              };
-              img.onerror = () => {
-                URL.revokeObjectURL(objUrl);
-                reject(new Error('Gagal memuat gambar untuk disalin'));
-              };
-              img.src = objUrl;
-            });
-          }
+          const pngBlob = safeMime === 'image/png' ? blob : await convertBlobTo(blob, 'image/png');
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
           showToast?.('Foto disalin ke clipboard');
           return;
@@ -564,10 +641,14 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         console.warn('ClipboardItem image failed, falling back to URL:', clipErr);
       }
 
-      await navigator.clipboard.writeText(targetUrl);
-      showToast?.('Tautan foto disalin ke clipboard');
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(targetUrl);
+        showToast?.('Tautan foto disalin ke clipboard');
+        return;
+      }
+      throw new Error('Perangkat tidak mendukung simpan atau bagikan foto langsung');
     } catch (e) {
-      showAlert(`Gagal membagikan foto: ${e.message}`);
+      showAlert(humanizePhotoError(e, 'Foto belum bisa disimpan atau dibagikan di perangkat ini. Coba lagi beberapa saat lagi.'));
     }
   };
 
@@ -599,7 +680,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         if (photo.thumbUrl && photo.thumbUrl !== photo.originalThumbUrl) dropFiles(photo.thumbUrl);
       }
     } catch (e) {
-      showAlert(`Gagal menyimpan foto: ${e.message}`);
+      showAlert(humanizePhotoError(e));
     }
   };
 
@@ -1117,19 +1198,21 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     const isEvent = eOrFile && eOrFile.target;
     const file = isEvent ? eOrFile.target.files?.[0] : eOrFile;
     if (isEvent) eOrFile.target.value = ''; // reset agar file yang sama bisa dipilih lagi tanpa macet
+    const resolvedItemIds = targetItemIds || pendingDetailItemIdsRef.current;
+    pendingDetailItemIdsRef.current = null;
     if (!file) return;
     const newPhotoId = `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
     addPhoto(sessionId, file, newPhotoId);
 
     // Linkkan item di slide ini (jika ada targetItemIds) ke foto yang baru diunggah
-    if (targetItemIds && targetItemIds.size > 0) {
+    if (resolvedItemIds && resolvedItemIds.size > 0) {
       if (isEditingItems && draftMeals !== null) {
-        setDraftMeals(prev => (prev || []).map(item => (targetItemIds.has(item.id) && !item.photoId ? { ...item, photoId: newPhotoId } : item)));
+        setDraftMeals(prev => (prev || []).map(item => (resolvedItemIds.has(item.id) && !item.photoId ? { ...item, photoId: newPhotoId } : item)));
       } else {
         const currentDay = daysMap[selectedYmd] || day || {};
         const meals = { ...(currentDay.meals || {}) };
         const currentItems = meals[sessionId] || [];
-        const updatedItems = currentItems.map(item => (targetItemIds.has(item.id) && !item.photoId ? { ...item, photoId: newPhotoId } : item));
+        const updatedItems = currentItems.map(item => (resolvedItemIds.has(item.id) && !item.photoId ? { ...item, photoId: newPhotoId } : item));
         persistDay({ ...currentDay, meals: { ...meals, [sessionId]: updatedItems } });
       }
     }
@@ -1307,6 +1390,13 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
   const runPhotoScan = (file) => {
     if (!file || aiBusy) return;
 
+    // Baca byte file secepat mungkin sebelum input file di-reset / izin content:// Android habis
+    const safeFilePromise = file instanceof Blob
+      ? file.arrayBuffer()
+        .then((buf) => new File([buf], file.name || `lomeal-${Date.now()}.jpg`, { type: file.type || 'image/jpeg' }))
+        .catch(() => file)
+      : Promise.resolve(file);
+
     let localPreviewUrl = null;
     try {
       localPreviewUrl = file.webPath || (file instanceof Blob ? URL.createObjectURL(file) : null);
@@ -1331,6 +1421,10 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     // Unggah foto & antrekan job ke server agar tetap jalan meski app diminimize / ditutup
     setTimeout(() => {
       (async () => {
+        const safeFile = await safeFilePromise;
+        setAiResult((prev) =>
+          prev && prev.photoId === photoId ? { ...prev, photoFile: safeFile } : prev,
+        );
         if (!(await guardAi())) {
           setAiResult(null);
           scanSessionContextRef.current = { photoId: null, targetSession: null, previewUrl: null };
@@ -1346,7 +1440,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
         try {
           const { jobId, dataUrl } = await enqueueFoodPhotoJob({
             uid: user.uid,
-            file,
+            file: safeFile,
             targetSession,
             ymd: selectedYmd,
             photoId,
@@ -1355,7 +1449,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           if (controller.signal.aborted) return;
           setAiResult((prev) =>
             prev && prev.isScanning && prev.photoId === photoId
-              ? { ...prev, jobId, photoDataUrl: dataUrl || prev.photoDataUrl }
+              ? { ...prev, jobId, photoFile: safeFile, photoDataUrl: dataUrl || prev.photoDataUrl }
               : prev,
           );
         } catch (e) {
@@ -1368,7 +1462,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
           console.error('[runPhotoScan enqueue error]', e);
 
           // Fallback simpan foto ke sesi agar tidak hilang
-          addPhoto(targetSession, file, photoId).then(() => {
+          addPhoto(targetSession, safeFile, photoId).then(() => {
             setDetailSession(targetSession);
           }).catch((saveErr) => {
             console.warn('Gagal menyimpan foto ke sesi:', saveErr);
@@ -1424,7 +1518,20 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
     });
 
     const photoId = (photoFile || photoDataUrl) ? `p_${Date.now()}_${Math.random().toString(36).substr(2, 5)}` : null;
-    const newEntries = foods.map(f => makeEntry({ name: f.name, grams: f.grams, unit: f.unit || (f.isDrink ? 'ml' : 'g'), nutrition: { ...EMPTY_NUTRITION, ...f.nutrition }, source: f.source || aiResult.source || 'ai', time: aiResult.time || new Date().toTimeString().slice(0, 5), photoId }));
+    let resolvedPhotoId = photoId;
+    let resolvedTime = aiResult.time || new Date().toTimeString().slice(0, 5);
+    if (!photoId && detailSession && detailSession === aiTargetSession) {
+      const currentSlides = computeSessionSlides(detailSession);
+      const activeSlideIndex = Math.min(detailSlide, Math.max(0, currentSlides.length - 1));
+      const curSlide = currentSlides[activeSlideIndex] || currentSlides[0];
+      if (curSlide?.type === 'photo' && curSlide?.photo?.id) {
+        resolvedPhotoId = curSlide.photo.id;
+      }
+      if (curSlide?.time) {
+        resolvedTime = curSlide.time;
+      }
+    }
+    const newEntries = foods.map(f => makeEntry({ name: f.name, grams: f.grams, unit: f.unit || (f.isDrink ? 'ml' : 'g'), nutrition: { ...EMPTY_NUTRITION, ...f.nutrition }, source: f.source || aiResult.source || 'ai', time: resolvedTime, photoId: resolvedPhotoId }));
     
     meals[aiTargetSession] = [
       ...(meals[aiTargetSession] || []),
@@ -1443,10 +1550,12 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       sessionTimes[aiTargetSession] = newEntries[0].time;
       newDay.sessionTimes = sessionTimes;
     }
-    // Foto ikut disimpan (nambah, gak nimpa). Jika berasal dari job Storage (https://),
-    // tautkan langsung tanpa mengunggah ulang.
+    // Foto ikut disimpan (nambah, gak nimpa). Utamakan Blob asli (photoFile) untuk kualitas arsip + thumb,
+    // atau tautkan langsung URL Storage dari job latar jika photoFile tidak tersedia.
     if (photoId) {
-      if (!photoFile && typeof photoDataUrl === 'string' && photoDataUrl.startsWith('http')) {
+      if (photoFile instanceof Blob) {
+        addPhoto(aiTargetSession, photoFile, photoId);
+      } else if (typeof photoDataUrl === 'string' && photoDataUrl.startsWith('http')) {
         writePhotos(aiTargetSession, [
           ...storedPhotos(aiTargetSession).filter((p) => p.id !== photoId),
           {
@@ -1457,9 +1566,11 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
             originalThumbUrl: photoDataUrl,
             time: aiResult.time || new Date().toTimeString().slice(0, 5),
           },
-        ]).catch(() => {});
-      } else {
-        addPhoto(aiTargetSession, photoDataUrl || photoFile, photoId);
+        ]).catch((saveErr) => {
+          showAlert(humanizePhotoError(saveErr));
+        });
+      } else if (photoDataUrl) {
+        addPhoto(aiTargetSession, photoDataUrl, photoId);
       }
     }
     if (aiResult.jobId) {
@@ -1497,10 +1608,16 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
       if (updatedCustomFoods.length > customFoods.length) saveCustomFoodsFn(updatedCustomFoods);
     }
     
-    persistDay(newDay);
-    setAiResult(null);
-    setDetailSession(aiTargetSession);
-    showToast(`${foods.length} catatan makanan berhasil disimpan!`);
+    if (isEditingItems && draftMeals !== null && detailSession === aiTargetSession && !photoId) {
+      setDraftMeals(prev => [...(prev || []), ...newEntries]);
+      setAiResult(null);
+      showToast(`${foods.length} menu ditambahkan ke draft.`);
+    } else {
+      persistDay(newDay);
+      setAiResult(null);
+      setDetailSession(aiTargetSession);
+      showToast(`${foods.length} catatan makanan berhasil disimpan!`);
+    }
     } finally {
       isConfirmingAiRef.current = false;
       setIsConfirmingAi(false);
@@ -2728,11 +2845,17 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
                       ) : isEditingItems ? (
                         <div className={`relative h-24 w-full shrink-0 flex items-center justify-center ${theme === 'dark' ? 'bg-black/40' : 'bg-black/5'} overflow-hidden`}>
                            <div className="flex items-center gap-3">
-                             <button onClick={() => openCamera((file) => handleDetailPhotoUpload(file, detailSession, new Set((slide.items || []).map(i => i.id))), detailCameraRef)}
+                             <button onClick={() => {
+                               pendingDetailItemIdsRef.current = new Set((slide.items || []).map(i => i.id));
+                               openCamera((file) => handleDetailPhotoUpload(file, detailSession, pendingDetailItemIdsRef.current), detailCameraRef);
+                             }}
                                className={`p-3 rounded-full ${t.btnBg} ${t.textAccent} active:scale-95 transition-transform border ${t.border}`} aria-label="Jepret foto">
                                <Camera size={20} />
                              </button>
-                             <button onClick={() => openGallery((file) => handleDetailPhotoUpload(file, detailSession, new Set((slide.items || []).map(i => i.id))), detailPhotoRef)}
+                             <button onClick={() => {
+                               pendingDetailItemIdsRef.current = new Set((slide.items || []).map(i => i.id));
+                               openGallery((file) => handleDetailPhotoUpload(file, detailSession, pendingDetailItemIdsRef.current), detailPhotoRef);
+                             }}
                                className={`p-3 rounded-full ${t.btnBg} ${t.textAccent} active:scale-95 transition-transform border ${t.border}`} aria-label="Pilih dari galeri">
                                <Image size={20} />
                              </button>
@@ -3395,7 +3518,7 @@ const LogTab = ({ t, theme, user, logymUser, lyfitToday, lyfitYearData, profile,
               deductDomusItemQuantity(entry.domusItemId, entry.grams).catch(e => console.error("Gagal potong stok Domus:", e));
             }
             
-            if (detailSession) {
+            if (detailSession && !aiResult) {
                const currentSlides = computeSessionSlides(detailSession);
                const activeSlideIndex = Math.min(detailSlide, Math.max(0, currentSlides.length - 1));
                const curSlide = currentSlides[activeSlideIndex] || currentSlides[0];

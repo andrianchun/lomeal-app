@@ -1,6 +1,6 @@
 # LOMEAL — Progress Log (`PROGRESS.md`)
 
-- **Versi Berjalan:** `1.0.2`
+- **Versi Berjalan:** `1.0.3`
 - **Status Repo GitHub:** Terhubung ke `https://github.com/andrianchun/lomeal-app.git`
 
 ## Fitur Aktif
@@ -9,6 +9,12 @@
 - Komunitas social post, resep AI Coach Lomy, kamus TKPI & `globalPatternCache`
 - OTA Capgo + jembatan `update_0118.zip`, `RootErrorBoundary` & `TabErrorBoundary`
 - Sistem tema Dark/Light (`darkMode: 'class'`), lantai tipografi ≥16px, dan multi-bahasa penuh ID/EN (`useI18n` + `useDomPhraseTranslator`)
+
+## Rilis v1.0.3 (2026-12-18)
+- **Simpan Foto & Pesan Galat Manusiawi (`LogTab.jsx`, `foodLog.js`, `aiFood.js`, `MediaSavePlugin.java`, `MainActivity.java`):** Prioritas Blob/URL Storage di `confirmAiResult`, baca `ArrayBuffer` lebih awal di `runPhotoScan`, plugin native `MediaSave` ke `Pictures/LoMeal`, fallback Web Share JPEG & `showSaveFilePicker`, serta `humanizePhotoError` & fix `compressImage` `img.onerror`.
+- **Ketahanan Pemindaian Foto (`_shared/aiCore.{js,cjs}`, `functions/index.js`, `aiFood.js`):** `extractJsonObject` tahan-cacat (repair JSON terpotong/salah kutip), `validateResponse` fallback ke model sehat, dan `maxOutputTokens: 4096`.
+- **Tambah Makanan di Modal Catat & Edit Sesi (`LogTab.jsx`):** Prioritas `aiResult` pada `FoodPickerModal.onAdd` serta sinkronisasi `confirmAiResult` dengan `draftMeals` & `photoId` slide aktif.
+- **Perombakan Desain Panel Notifikasi (`NotificationPanel.jsx`):** Layout pemindaian 2 baris yang lega, lantai tipografi ≥16px, fallback avatar inisial tanpa broken image, dan tanpa ikon dekoratif.
 
 ## Rilis v1.0.2 (2026-12-15)
 - **Mesin Pemindaian Cepat (`_shared/aiCore`):** Prioritas model sehat (`gemini-3.5-flash-lite` → `3-flash-preview` → `3.1-flash-lite`), auto-strip `google_search` saat `429`, dan cooldown model 3 menit saat `503`/timeout.

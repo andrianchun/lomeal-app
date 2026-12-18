@@ -206,6 +206,180 @@ function extractTextFromCandidate(data) {
     .trim();
 }
 
+function extractBalancedJson(raw) {
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      if (start === -1) start = i;
+      depth++;
+    } else if (ch === '}' && start !== -1) {
+      depth--;
+      if (depth === 0) {
+        return raw.slice(start, i + 1);
+      }
+    }
+  }
+  if (start !== -1) return raw.slice(start);
+  return raw;
+}
+
+function repairJsonString(input) {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+
+  // 1. Bersihkan komentar, karakter kontrol di dalam string, dan kutip ganda tak ter-escape
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (inString) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        out += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        let j = i + 1;
+        while (j < input.length && (input[j] === ' ' || input[j] === '\t' || input[j] === '\n' || input[j] === '\r')) j++;
+        const next = input[j] || '';
+        const looksLikeClosingQuote =
+          next === '' || next === ':' || next === ',' || next === '}' || next === ']' || next === '"';
+        if (looksLikeClosingQuote) {
+          inString = false;
+          out += ch;
+        } else {
+          out += '\\"';
+        }
+        continue;
+      }
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') { out += '\\r'; continue; }
+      if (ch === '\t') { out += '\\t'; continue; }
+      if (ch.charCodeAt(0) < 0x20) continue;
+      out += ch;
+      continue;
+    }
+
+    if (ch === '/' && input[i + 1] === '/') {
+      while (i < input.length && input[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && input[i + 1] === '*') {
+      i += 2;
+      while (i < input.length && !(input[i] === '*' && input[i + 1] === '/')) i++;
+      i++;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    }
+    out += ch;
+  }
+  if (inString) out += '"';
+
+  // 2. Sisipkan koma yang terlewat di antara nilai & key/elemen berikutnya, lalu hapus trailing comma
+  let fixed = '';
+  inString = false;
+  escaped = false;
+  let lastSig = '';
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (inString) {
+      fixed += ch;
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') {
+        inString = false;
+        lastSig = '"';
+      }
+      continue;
+    }
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      fixed += ch;
+      continue;
+    }
+    if (
+      (ch === '"' || ch === '{' || ch === '[') &&
+      (lastSig === '"' || lastSig === '}' || lastSig === ']' || lastSig === '0' || lastSig === 'e' || lastSig === 'l')
+    ) {
+      fixed += ',';
+    }
+    if ((ch === '}' || ch === ']') && lastSig === ',') {
+      const idx = fixed.lastIndexOf(',');
+      if (idx !== -1) fixed = fixed.slice(0, idx) + fixed.slice(idx + 1);
+    }
+    fixed += ch;
+    if (ch === '"') {
+      inString = true;
+    } else if (ch >= '0' && ch <= '9') {
+      lastSig = '0';
+    } else {
+      lastSig = ch;
+    }
+  }
+
+  // 3. Tutup kurung yang terpotong bila respons terhenti di tengah
+  const stack = [];
+  inString = false;
+  escaped = false;
+  for (let i = 0; i < fixed.length; i++) {
+    const ch = fixed[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if ((ch === '}' || ch === ']') && stack.length > 0) stack.pop();
+  }
+  if (stack.length > 0) {
+    fixed = fixed.replace(/,\s*(?:"[^"]*"\s*:\s*)?$/, '').replace(/,\s*$/, '');
+    fixed += stack.reverse().join('');
+  }
+  return fixed;
+}
+
+export function extractJsonObject(rawText) {
+  const cleaned = String(rawText || '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
+  if (!cleaned) return {};
+  const candidate = extractBalancedJson(cleaned);
+  try {
+    return JSON.parse(candidate);
+  } catch (firstErr) {
+    try {
+      const repaired = repairJsonString(candidate);
+      return JSON.parse(repaired);
+    } catch {
+      const err = new Error(firstErr?.message || 'Respons JSON tidak valid');
+      err.code = 'INVALID_JSON';
+      throw err;
+    }
+  }
+}
+
 export async function callGeminiSmart({
   keys = [],
   priorityKeys = [],
@@ -219,6 +393,7 @@ export async function callGeminiSmart({
   perAttemptTimeoutMs = 14000,
   totalBudgetMs = 38000,
   signal = null,
+  validateResponse = null,
   fetchImpl = globalThis.fetch,
 }) {
   if (typeof fetchImpl !== 'function') {
@@ -405,10 +580,29 @@ export async function callGeminiSmart({
 
         const data = await res.json();
         const text = extractTextFromCandidate(data);
+        const finishReason = data?.candidates?.[0]?.finishReason;
         if (!text) {
           lastErrorMsg = 'Respons kosong dari model';
           busyCount++;
           continue;
+        }
+        if (typeof validateResponse === 'function') {
+          try {
+            const isValid = validateResponse(text, data);
+            if (isValid === false) {
+              throw new Error('Respons model tidak valid');
+            }
+          } catch (valErr) {
+            lastErrorMsg = valErr?.message || 'Respons model tidak valid';
+            busyCount++;
+            skipModel.add(entry.model);
+            break;
+          }
+        } else if (finishReason === 'MAX_TOKENS' && responseMimeType === 'application/json') {
+          lastErrorMsg = `Respons terpotong (MAX_TOKENS) dari ${entry.model}`;
+          busyCount++;
+          skipModel.add(entry.model);
+          break;
         }
         const u = data.usageMetadata || {};
         return {

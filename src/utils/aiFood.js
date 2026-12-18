@@ -19,6 +19,7 @@ import {
   GEMINI_MODEL_CHAINS,
   callGeminiSmart,
   classifyAiError,
+  extractJsonObject,
   humanizeAiError as coreHumanizeAiError,
 } from './aiCore';
 
@@ -149,33 +150,24 @@ const abortIfCancelled = (signal) => {
   throw e;
 };
 
-const EXTRACT_CONFIG = { temperature: 0, topP: 0.1 };
-
-const extractJsonObject = (rawText) => {
-  const cleaned = (rawText || '').replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
-  let jsonStr = cleaned || '{}';
-  const firstBrace = jsonStr.indexOf('{');
-  const lastBrace = jsonStr.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    jsonStr = jsonStr.slice(firstBrace, lastBrace + 1);
-  }
-  return JSON.parse(jsonStr);
-};
+const EXTRACT_CONFIG = { temperature: 0, topP: 0.1, maxOutputTokens: 4096 };
 
 async function callGeminiWithKeys(keys, parts, signal = null, opts = {}) {
   const chain = opts.chain || (opts.models
     ? opts.models.map((m) => (typeof m === 'string' ? { model: m, thinkingLevel: 'minimal' } : m))
     : GEMINI_MODEL_CHAINS.fast);
+  const responseMimeType = opts.responseMimeType || null;
   const res = await callGeminiSmart({
     priorityKeys: keys,
     contents: [{ parts }],
     chain,
-    responseMimeType: opts.responseMimeType || null,
+    responseMimeType,
     tools: opts.tools || null,
     generationConfig: opts.generationConfig || EXTRACT_CONFIG,
     perAttemptTimeoutMs: 14000,
     totalBudgetMs: 38000,
     signal,
+    validateResponse: responseMimeType === 'application/json' ? (text) => Boolean(extractJsonObject(text)) : null,
   });
   const parsed = extractJsonObject(res.text || '{}');
   if (parsed.error === 'OUT_OF_SCOPE') {
@@ -838,7 +830,7 @@ export const compressImage = (file, { maxSide = 800, maxChars = 136000, quality 
       if (!isUrlString && url) {
         try { URL.revokeObjectURL(url); } catch {}
       }
-      reject(e);
+      reject(new Error('Foto tidak bisa dibaca. Coba pilih ulang atau ambil foto baru.'));
     };
     img.src = url;
   }

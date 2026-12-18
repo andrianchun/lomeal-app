@@ -56,22 +56,62 @@ export const dataUrlToBlob = (dataUrl) => {
   if (!dataUrl) return null;
   if (dataUrl instanceof Blob) return dataUrl;
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
-    return new Blob([dataUrl]);
+    throw new Error('Format gambar tidak valid.');
   }
-  try {
-    const parts = dataUrl.split(',');
-    const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/webp';
-    const bstr = atob(parts[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-      u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new Blob([u8arr], { type: mime });
-  } catch (err) {
-    console.warn("dataUrlToBlob failed, fallback to Blob:", err);
-    return new Blob([dataUrl]);
+  const parts = dataUrl.split(',');
+  if (parts.length < 2) {
+    throw new Error('Data gambar tidak lengkap.');
   }
+  const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/webp';
+  const bstr = atob(parts[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], { type: mime });
+};
+
+export const humanizePhotoError = (err, fallback = 'Foto belum berhasil disimpan. Coba lagi beberapa saat lagi.') => {
+  const code = String(err?.code || '').toLowerCase();
+  const rawMsg = typeof err === 'string' ? err : String(err?.message || '');
+  const msg = rawMsg.trim();
+  const lower = `${code} ${msg}`.toLowerCase();
+
+  if (
+    code.includes('retry-limit-exceeded') ||
+    lower.includes('network') ||
+    lower.includes('offline') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('fetch failed') ||
+    lower.includes('timeout')
+  ) {
+    return 'Koneksi sedang tidak stabil. Foto belum tersimpan, coba lagi saat sinyal lancar.';
+  }
+  if (
+    code.includes('unauthorized') ||
+    code.includes('unauthenticated') ||
+    lower.includes('permission') ||
+    lower.includes('izin penyimpanan')
+  ) {
+    return 'Sesi login perlu disegarkan. Muat ulang aplikasi lalu coba lagi.';
+  }
+  if (lower.includes('too large') || lower.includes('terlalu besar')) {
+    return 'Ukuran foto terlalu besar. Coba pilih foto lain yang lebih ringan.';
+  }
+  if (
+    lower.includes('tidak bisa dibaca') ||
+    lower.includes('tidak valid') ||
+    lower.includes('tidak lengkap') ||
+    lower.includes('memuat gambar') ||
+    lower.includes('mengonversi')
+  ) {
+    return 'Foto tidak bisa dibaca. Coba pilih ulang atau ambil foto baru.';
+  }
+  if (!msg || msg === 'undefined' || msg.startsWith('[object ')) {
+    return fallback;
+  }
+  return fallback;
 };
 
 // ---------- FOTO SESI (file di Firebase Storage, URL-nya di photos_YYYY-MM-DD) ----------
